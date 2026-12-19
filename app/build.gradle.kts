@@ -11,7 +11,11 @@ val hasReleaseKey = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
 
 android {
     namespace = "com.loxry.browser"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.loxry.browser"
