@@ -1,0 +1,9 @@
+release install OK
+Starting: Intent { act=android.intent.action.VIEW dat=https://example.com/... cmp=com.loxry.browser/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.loxry.browser/.MainActivity
+TotalTime: 2992
+WaitTime: 2996
+Complete
+release pid after 25s: 6921

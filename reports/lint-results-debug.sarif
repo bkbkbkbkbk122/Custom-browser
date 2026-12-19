@@ -1,0 +1,2076 @@
+{
+    "$schema" : "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+    "version" : "2.1.0",
+    "runs" : [
+        {
+            "tool": {
+                "driver": {
+                    "name": "Android Lint",
+                    "fullName": "Android Lint (in gradle)",
+                    "version": "9.5.3",
+                    "semanticVersion": "9.5.3",
+                    "organization": "Google",
+                    "informationUri": "https://developer.android.com/studio/write/lint",
+                    "fullDescription": {
+                        "text": "Static analysis originally for Android source code but now performing general analysis"
+                    },
+                    "language": "en-US",
+                    "rules": [
+                        {
+                            "id": "AutoboxingStateCreation",
+                            "shortDescription": {
+                                "text": "State<T> will autobox values assigned to this state. Use a specialized state type instead.",
+                                "markdown": "`State<T>` will autobox values assigned to this state. Use a specialized state type instead."
+                            },
+                            "fullDescription": {
+                                "text": "Calling mutableStateOf<T>() when T is either backed by a primitive type on the JVM or is a value class results in a state implementation that requires all state values to be boxed. This usually causes an additional allocation for each state write, and adds some additional work to auto-unbox values when reading the value of the state. Instead, prefer to use a specialized primitive state implementation for Int, Long, Float, and Double when the state does not need to track null values and does not override the default SnapshotMutationPolicy. See mutableIntStateOf(), mutableLongStateOf(), mutableFloatStateOf(), and mutableDoubleStateOf() for more information.",
+                                "markdown": "Calling `mutableStateOf<T>()` when `T` is either backed by a primitive type on the JVM or is a value class results in a state implementation that requires all state values to be boxed. This usually causes an additional allocation for each state write, and adds some additional work to auto-unbox values when reading the value of the state. Instead, prefer to use a specialized primitive state implementation for `Int`, `Long`, `Float`, and `Double` when the state does not need to track null values and does not override the default `SnapshotMutationPolicy`. See `mutableIntStateOf()`, `mutableLongStateOf()`, `mutableFloatStateOf()`, and `mutableDoubleStateOf()` for more information."
+                            },
+                            "defaultConfiguration": {
+                                "level": "note",
+                                "rank": 80
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Performance"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "ConfigurationScreenWidthHeight",
+                            "shortDescription": {
+                                "text": "Using Configuration.screenWidthDp/screenHeightDp instead of LocalWindowInfo.current.containerSize"
+                            },
+                            "fullDescription": {
+                                "text": "Configuration.screenWidthDp and Configuration.screenHeightDp have different insets behaviour depending on target SDK version, and are rounded to the nearest Dp. This means that using these values in composition to size a layout can result in issues, as these values do not accurately represent the actual available window size. Instead it is recommended to use WindowInfo.containerSize which accurately represents the window size."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 80
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "GradleDependency",
+                            "shortDescription": {
+                                "text": "Obsolete Gradle Dependency"
+                            },
+                            "fullDescription": {
+                                "text": "This detector looks for usages of libraries where the version you are using is not the current stable release. Using older versions is fine, and there are cases where you deliberately want to stick with an older version. However, you may simply not be aware that a more recent version is available, and that is what this lint check helps find."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 70
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "ModifierParameter",
+                            "shortDescription": {
+                                "text": "Guidelines for Modifier parameters in a Composable function"
+                            },
+                            "fullDescription": {
+                                "text": "The first (or only) Modifier parameter in a Composable function should follow the following rules:\n- Be named modifier\n- Have a type of Modifier\n- Either have no default value, or have a default value of Modifier\n- If optional, be the first optional parameter in the parameter list",
+                                "markdown": "The first (or only) Modifier parameter in a Composable function should follow the following rules:\n- Be named `modifier`\n- Have a type of `Modifier`\n- Either have no default value, or have a default value of `Modifier`\n- If optional, be the first optional parameter in the parameter list"
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 80
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "NewerVersionAvailable",
+                            "shortDescription": {
+                                "text": "Newer Library Versions Available"
+                            },
+                            "fullDescription": {
+                                "text": "This detector checks with a central repository to see if there are newer versions available for the dependencies used by this project. This is similar to the GradleDependency check, which checks for newer versions available in the Android SDK tools and libraries, but this works with any MavenCentral dependency, and connects to the library every time, which makes it more flexible but also much slower.",
+                                "markdown": "This detector checks with a central repository to see if there are newer versions available for the dependencies used by this project. This is similar to the `GradleDependency` check, which checks for newer versions available in the Android SDK tools and libraries, but this works with any MavenCentral dependency, and connects to the library every time, which makes it more flexible but also **much** slower."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 70
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "ObsoleteSdkInt",
+                            "shortDescription": {
+                                "text": "Obsolete SDK_INT Version Check"
+                            },
+                            "fullDescription": {
+                                "text": "This check flags version checks that are not necessary, because the minSdkVersion (or surrounding known API level) is already at least as high as the version checked for.\n\nSimilarly, it also looks for resources in -vNN folders, such as values-v14 where the version qualifier is less than or equal to the minSdkVersion, where the contents should be merged into the best folder.",
+                                "markdown": "This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.\n\nSimilarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 50
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Performance"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "OldTargetApi",
+                            "shortDescription": {
+                                "text": "Target SDK attribute is not targeting latest version"
+                            },
+                            "fullDescription": {
+                                "text": "When your application or sdk runs on a version of Android that is more recent than your targetSdk specifies that it has been tested with, various compatibility modes kick in. This ensures that your application continues to work, but it may look out of place. For example, if the targetSdk is less than 14, your app may get an option button in the UI.\n\nTo fix this issue, set the targetSdk to the highest available value. Then test your app to make sure everything works correctly. You may want to consult the compatibility notes to see what changes apply to each version you are adding support for: https://developer.android.com/reference/android/os/Build.VERSION_CODES.html as well as follow this guide:\nhttps://developer.android.com/distribute/best-practices/develop/target-sdk.html",
+                                "markdown": "When your application or sdk runs on a version of Android that is more recent than your `targetSdk` specifies that it has been tested with, various compatibility modes kick in. This ensures that your application continues to work, but it may look out of place. For example, if the `targetSdk` is less than 14, your app may get an option button in the UI.\n\nTo fix this issue, set the `targetSdk` to the highest available value. Then test your app to make sure everything works correctly. You may want to consult the compatibility notes to see what changes apply to each version you are adding support for: https://developer.android.com/reference/android/os/Build.VERSION_CODES.html as well as follow this guide:\nhttps://developer.android.com/distribute/best-practices/develop/target-sdk.html"
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 50
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "PictureInPictureIssue",
+                            "shortDescription": {
+                                "text": "Picture In Picture best practices not followed"
+                            },
+                            "fullDescription": {
+                                "text": "Starting in Android 12, the recommended approach for enabling picture-in-picture (PiP) has changed. If your app does not use the new approach, your app's transition animations will be of poor quality compared to other apps. The new approach requires calling setAutoEnterEnabled(true) and setSourceRectHint(...).",
+                                "markdown": "Starting in Android 12, the recommended approach for enabling picture-in-picture (PiP) has changed. If your app does not use the new approach, your app's transition animations will be of poor quality compared to other apps. The new approach requires calling `setAutoEnterEnabled(true)` and `setSourceRectHint(...)`."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 60
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "ReportShortcutUsage",
+                            "shortDescription": {
+                                "text": "Report shortcut usage"
+                            },
+                            "fullDescription": {
+                                "text": "Reporting shortcut usage is important to improving the ranking of shortcuts"
+                            },
+                            "defaultConfiguration": {
+                                "level": "note",
+                                "rank": 90
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Usability"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "RequiresFeature",
+                            "shortDescription": {
+                                "text": "Requires Feature"
+                            },
+                            "fullDescription": {
+                                "text": "Some APIs require optional features to be present. This check makes sure that calls to these APIs are surrounded by a check which enforces this."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 50
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "RestrictedApi",
+                            "shortDescription": {
+                                "text": "Restricted API"
+                            },
+                            "fullDescription": {
+                                "text": "This API has been flagged with a restriction that has not been met.\n\nExamples of API restrictions:\n* Method can only be invoked by a subclass\n* Method can only be accessed from within the same library (defined by the Gradle library group id)\n* Method can only be accessed from tests.\n\nYou can add your own API restrictions with the @RestrictTo annotation.",
+                                "markdown": "This API has been flagged with a restriction that has not been met.\n\nExamples of API restrictions:\n* Method can only be invoked by a subclass\n* Method can only be accessed from within the same library (defined by the Gradle library group id)\n* Method can only be accessed from tests.\n\nYou can add your own API restrictions with the `@RestrictTo` annotation."
+                            },
+                            "defaultConfiguration": {
+                                "level": "error",
+                                "rank": 70
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "StaticFieldLeak",
+                            "shortDescription": {
+                                "text": "Static Field Leaks"
+                            },
+                            "fullDescription": {
+                                "text": "A static field will leak contexts.\n\nNon-static inner classes have an implicit reference to their outer class. If that outer class is for example a Fragment or Activity, then this reference means that the long-running handler/loader/task will hold a reference to the activity which prevents it from getting garbage collected.\n\nSimilarly, direct field references to activities and fragments from these longer running instances can cause leaks.\n\nViewModel classes should never point to Views or non-application Contexts.",
+                                "markdown": "A static field will leak contexts.\n\nNon-static inner classes have an implicit reference to their outer class. If that outer class is for example a `Fragment` or `Activity`, then this reference means that the long-running handler/loader/task will hold a reference to the activity which prevents it from getting garbage collected.\n\nSimilarly, direct field references to activities and fragments from these longer running instances can cause leaks.\n\nViewModel classes should never point to Views or non-application Contexts."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 50
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Performance"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "UnusedResources",
+                            "shortDescription": {
+                                "text": "Unused resources"
+                            },
+                            "fullDescription": {
+                                "text": "Unused resources make applications larger and slow down builds.\n\n\nThe unused resource check can ignore tests. If you want to include resources that are only referenced from tests, consider packaging them in a test source set instead.\n\nYou can include test sources in the unused resource check by setting the system property lint.unused-resources.include-tests=true, and to exclude them (usually for performance reasons), use lint.unused-resources.exclude-tests=true.\n",
+                                "markdown": "Unused resources make applications larger and slow down builds.\n\n\nThe unused resource check can ignore tests. If you want to include resources that are only referenced from tests, consider packaging them in a test source set instead.\n\nYou can include test sources in the unused resource check by setting the system property `lint.unused-resources.include-tests=true`, and to exclude them (usually for performance reasons), use `lint.unused-resources.exclude-tests=true`.\n"
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 80
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Performance"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "UseKtx",
+                            "shortDescription": {
+                                "text": "Use KTX extension function"
+                            },
+                            "fullDescription": {
+                                "text": "The Android KTX libraries decorates the Android platform SDK as well as various libraries with more convenient extension functions available from Kotlin, allowing you to use default parameters, named parameters, and more."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 50
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Productivity"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            "originalUriBaseIds": {
+                "%SRCROOT%": {
+                    "uri": "file:///home/runner/work/Custom-browser/Custom-browser/"
+                }
+            },
+            "results": [
+                {
+                    "ruleId": "OldTargetApi",
+                    "ruleIndex": 6,
+                    "message": {
+                        "text": "Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the android.os.Build.VERSION_CODES javadoc for details.",
+                        "markdown": "Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the `android.os.Build.VERSION_CODES` javadoc for details."
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/build.gradle.kts"
+                                },
+                                "region": {
+                                    "startLine": 23,
+                                    "startColumn": 9,
+                                    "endLine": 23,
+                                    "endColumn": 23,
+                                    "charOffset": 633,
+                                    "charLength": 14,
+                                    "snippet": {
+                                        "text": "targetSdk = 36"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 21,
+                                    "endLine": 26,
+                                    "snippet": {
+                                        "text": "        applicationId = \"com.loxry.browser\"\n        minSdk = 29\n        targetSdk = 36\n        versionCode = 2\n        versionName = \"2.0.0\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Update targetSdkVersion to 37"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/build.gradle.kts"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 23,
+                                                "startColumn": 21,
+                                                "charOffset": 645,
+                                                "endLine": 23,
+                                                "endColumn": 23,
+                                                "charLength": 2
+                                            },
+                                            "insertedContent": {
+                                                "text": "37"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "a0fedda0d8a53d5a"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "deleteProfile should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`deleteProfile` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 93,
+                                    "startColumn": 52,
+                                    "endLine": 93,
+                                    "endColumn": 109,
+                                    "charOffset": 3953,
+                                    "charLength": 57,
+                                    "snippet": {
+                                        "text": "ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 91,
+                                    "endLine": 96,
+                                    "snippet": {
+                                        "text": "    fun init() {\n        // A crash could have left a private profile behind; private data must not outlive the session.\n        if (privateProfileSupported) runCatching { ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE) }\n        WebView.setWebContentsDebuggingEnabled(settings().developerMode && settings().remoteDebugging)\n    }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "f409dfe4e92b15f8"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "getInstance should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`getInstance` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 93,
+                                    "startColumn": 52,
+                                    "endLine": 93,
+                                    "endColumn": 78,
+                                    "charOffset": 3953,
+                                    "charLength": 26,
+                                    "snippet": {
+                                        "text": "ProfileStore.getInstance()"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 91,
+                                    "endLine": 96,
+                                    "snippet": {
+                                        "text": "    fun init() {\n        // A crash could have left a private profile behind; private data must not outlive the session.\n        if (privateProfileSupported) runCatching { ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE) }\n        WebView.setWebContentsDebuggingEnabled(settings().developerMode && settings().remoteDebugging)\n    }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "f409dfe4e92b15f8"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "getInstance should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`getInstance` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 101,
+                                    "startColumn": 13,
+                                    "endLine": 101,
+                                    "endColumn": 39,
+                                    "charOffset": 4334,
+                                    "charLength": 26,
+                                    "snippet": {
+                                        "text": "ProfileStore.getInstance()"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 99,
+                                    "endLine": 104,
+                                    "snippet": {
+                                        "text": "        val wv = WebView(MutableContextWrapper(activity ?: app))\n        if (tab.isPrivate && privateProfileSupported) {\n            ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)\n            WebViewCompat.setProfile(wv, PRIVATE_PROFILE)\n        }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "a7344571ee22726b"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "getOrCreateProfile should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`getOrCreateProfile` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 101,
+                                    "startColumn": 13,
+                                    "endLine": 101,
+                                    "endColumn": 75,
+                                    "charOffset": 4334,
+                                    "charLength": 62,
+                                    "snippet": {
+                                        "text": "ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 99,
+                                    "endLine": 104,
+                                    "snippet": {
+                                        "text": "        val wv = WebView(MutableContextWrapper(activity ?: app))\n        if (tab.isPrivate && privateProfileSupported) {\n            ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)\n            WebViewCompat.setProfile(wv, PRIVATE_PROFILE)\n        }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "a7344571ee22726b"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "setProfile should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`setProfile` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 102,
+                                    "startColumn": 13,
+                                    "endLine": 102,
+                                    "endColumn": 58,
+                                    "charOffset": 4409,
+                                    "charLength": 45,
+                                    "snippet": {
+                                        "text": "WebViewCompat.setProfile(wv, PRIVATE_PROFILE)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 100,
+                                    "endLine": 105,
+                                    "snippet": {
+                                        "text": "        if (tab.isPrivate && privateProfileSupported) {\n            ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)\n            WebViewCompat.setProfile(wv, PRIVATE_PROFILE)\n        }\n        wv.layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "2176016eb322c75a"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "getCookieManager should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`getCookieManager` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 127,
+                                    "startColumn": 52,
+                                    "endLine": 127,
+                                    "endColumn": 94,
+                                    "charOffset": 5517,
+                                    "charLength": 42,
+                                    "snippet": {
+                                        "text": "WebViewCompat.getProfile(wv).cookieManager"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 125,
+                                    "endLine": 130,
+                                    "snippet": {
+                                        "text": "\n    fun cookieManager(wv: WebView): CookieManager =\n        if (privateProfileSupported) runCatching { WebViewCompat.getProfile(wv).cookieManager }.getOrDefault(CookieManager.getInstance())\n        else CookieManager.getInstance()\n\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "34cadb6c06fbdc55"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "getProfile should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`getProfile` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 127,
+                                    "startColumn": 52,
+                                    "endLine": 127,
+                                    "endColumn": 80,
+                                    "charOffset": 5517,
+                                    "charLength": 28,
+                                    "snippet": {
+                                        "text": "WebViewCompat.getProfile(wv)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 125,
+                                    "endLine": 130,
+                                    "snippet": {
+                                        "text": "\n    fun cookieManager(wv: WebView): CookieManager =\n        if (privateProfileSupported) runCatching { WebViewCompat.getProfile(wv).cookieManager }.getOrDefault(CookieManager.getInstance())\n        else CookieManager.getInstance()\n\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "34cadb6c06fbdc55"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "deleteProfile should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`deleteProfile` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 192,
+                                    "startColumn": 90,
+                                    "endLine": 192,
+                                    "endColumn": 147,
+                                    "charOffset": 8992,
+                                    "charLength": 57,
+                                    "snippet": {
+                                        "text": "ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 190,
+                                    "endLine": 195,
+                                    "snippet": {
+                                        "text": "            // Last private Chromium tab gone: delete its cookies, storage and cache together with the profile.\n            Handler(Looper.getMainLooper()).postDelayed({\n                if (tabs.tabs.none { it.isPrivate && it.webView != null }) runCatching { ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE) }\n            }, 500)\n        }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "515d320d02fa2b04"
+                    }
+                },
+                {
+                    "ruleId": "RequiresFeature",
+                    "ruleIndex": 9,
+                    "message": {
+                        "text": "getInstance should only be called if the feature MULTI_PROFILE is present; to check call androidx.webkit.WebViewFeature#isFeatureSupported",
+                        "markdown": "`getInstance` should only be called if the feature `MULTI_PROFILE` is present; to check call `androidx.webkit.WebViewFeature#isFeatureSupported`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 192,
+                                    "startColumn": 90,
+                                    "endLine": 192,
+                                    "endColumn": 116,
+                                    "charOffset": 8992,
+                                    "charLength": 26,
+                                    "snippet": {
+                                        "text": "ProfileStore.getInstance()"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 190,
+                                    "endLine": 195,
+                                    "snippet": {
+                                        "text": "            // Last private Chromium tab gone: delete its cookies, storage and cache together with the profile.\n            Handler(Looper.getMainLooper()).postDelayed({\n                if (tabs.tabs.none { it.isPrivate && it.webView != null }) runCatching { ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE) }\n            }, 500)\n        }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "515d320d02fa2b04"
+                    }
+                },
+                {
+                    "ruleId": "PictureInPictureIssue",
+                    "ruleIndex": 7,
+                    "message": {
+                        "text": "An activity in this app supports picture-in-picture and the targetSdkVersion is 31 or above; it is therefore strongly recommended to call both setAutoEnterEnabled(true) and setSourceRectHint(...)",
+                        "markdown": "An activity in this app supports picture-in-picture and the targetSdkVersion is 31 or above; it is therefore strongly recommended to call both `setAutoEnterEnabled(true)` and `setSourceRectHint(...)`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/AndroidManifest.xml"
+                                },
+                                "region": {
+                                    "startLine": 22,
+                                    "startColumn": 6,
+                                    "endLine": 22,
+                                    "endColumn": 17,
+                                    "charOffset": 1353,
+                                    "charLength": 11,
+                                    "snippet": {
+                                        "text": "application"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 20,
+                                    "endLine": 25,
+                                    "snippet": {
+                                        "text": "    <uses-feature android:name=\"android.hardware.touchscreen\" android:required=\"false\" />\n\n    <application\n        android:name=\".LoxryApp\"\n        android:allowBackup=\"false\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "7cee8575e22e5368"
+                    }
+                },
+                {
+                    "ruleId": "GradleDependency",
+                    "ruleIndex": 2,
+                    "message": {
+                        "text": "A newer version of androidx.core:core-ktx than 1.19.1 is available: 1.20.0"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "gradle/libs.versions.toml"
+                                },
+                                "region": {
+                                    "startLine": 8,
+                                    "startColumn": 11,
+                                    "endLine": 8,
+                                    "endColumn": 19,
+                                    "charOffset": 161,
+                                    "charLength": 8,
+                                    "snippet": {
+                                        "text": "\"1.19.1\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 6,
+                                    "endLine": 11,
+                                    "snippet": {
+                                        "text": "composeBom = \"2026.12.00\"\nmaterialIconsExtended = \"1.7.8\"\ncoreKtx = \"1.19.1\"\nactivityCompose = \"1.13.1\"\nlifecycle = \"2.11.1\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Change to 1.20.0"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "gradle/libs.versions.toml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 8,
+                                                "startColumn": 12,
+                                                "charOffset": 162,
+                                                "endLine": 8,
+                                                "endColumn": 18,
+                                                "charLength": 6
+                                            },
+                                            "insertedContent": {
+                                                "text": "1.20.0"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "28062e1d350ec626"
+                    }
+                },
+                {
+                    "ruleId": "GradleDependency",
+                    "ruleIndex": 2,
+                    "message": {
+                        "text": "A newer version of androidx.fragment:fragment-ktx than 1.8.5 is available: 1.9.2"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "gradle/libs.versions.toml"
+                                },
+                                "region": {
+                                    "startLine": 14,
+                                    "startColumn": 12,
+                                    "endLine": 14,
+                                    "endColumn": 19,
+                                    "charOffset": 284,
+                                    "charLength": 7,
+                                    "snippet": {
+                                        "text": "\"1.8.5\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 12,
+                                    "endLine": 17,
+                                    "snippet": {
+                                        "text": "datastore = \"1.3.0\"\nbiometric = \"1.4.0\"\nfragment = \"1.8.5\"\nsplashscreen = \"1.2.0\"\ncoroutines = \"1.11.0\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Change to 1.9.2"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "gradle/libs.versions.toml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 14,
+                                                "startColumn": 13,
+                                                "charOffset": 285,
+                                                "endLine": 14,
+                                                "endColumn": 18,
+                                                "charLength": 5
+                                            },
+                                            "insertedContent": {
+                                                "text": "1.9.2"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "b489c3787fa31532"
+                    }
+                },
+                {
+                    "ruleId": "GradleDependency",
+                    "ruleIndex": 2,
+                    "message": {
+                        "text": "A newer version of androidx.swiperefreshlayout:swiperefreshlayout than 1.1.0 is available: 1.2.0"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "gradle/libs.versions.toml"
+                                },
+                                "region": {
+                                    "startLine": 18,
+                                    "startColumn": 16,
+                                    "endLine": 18,
+                                    "endColumn": 23,
+                                    "charOffset": 368,
+                                    "charLength": 7,
+                                    "snippet": {
+                                        "text": "\"1.1.0\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 16,
+                                    "endLine": 21,
+                                    "snippet": {
+                                        "text": "coroutines = \"1.11.0\"\nzxing = \"4.3.0\"\nswiperefresh = \"1.1.0\"\nwebkit = \"1.18.0\"\njunit = \"4.13.2\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Change to 1.2.0"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "gradle/libs.versions.toml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 18,
+                                                "startColumn": 17,
+                                                "charOffset": 369,
+                                                "endLine": 18,
+                                                "endColumn": 22,
+                                                "charLength": 5
+                                            },
+                                            "insertedContent": {
+                                                "text": "1.2.0"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "be632311a0e32146"
+                    }
+                },
+                {
+                    "ruleId": "GradleDependency",
+                    "ruleIndex": 2,
+                    "message": {
+                        "text": "A newer version of androidx.test.ext:junit than 1.2.1 is available: 1.3.0"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "gradle/libs.versions.toml"
+                                },
+                                "region": {
+                                    "startLine": 22,
+                                    "startColumn": 17,
+                                    "endLine": 22,
+                                    "endColumn": 24,
+                                    "charOffset": 445,
+                                    "charLength": 7,
+                                    "snippet": {
+                                        "text": "\"1.2.1\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 20,
+                                    "endLine": 25,
+                                    "snippet": {
+                                        "text": "junit = \"4.13.2\"\njson = \"20240303\"\nandroidxJunit = \"1.2.1\"\nandroidxTestRunner = \"1.6.2\"\nandroidxTestCore = \"1.6.1\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Change to 1.3.0"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "gradle/libs.versions.toml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 22,
+                                                "startColumn": 18,
+                                                "charOffset": 446,
+                                                "endLine": 22,
+                                                "endColumn": 23,
+                                                "charLength": 5
+                                            },
+                                            "insertedContent": {
+                                                "text": "1.3.0"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "26f4cce91341decb"
+                    }
+                },
+                {
+                    "ruleId": "GradleDependency",
+                    "ruleIndex": 2,
+                    "message": {
+                        "text": "A newer version of androidx.test:runner than 1.6.2 is available: 1.7.0"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "gradle/libs.versions.toml"
+                                },
+                                "region": {
+                                    "startLine": 23,
+                                    "startColumn": 22,
+                                    "endLine": 23,
+                                    "endColumn": 29,
+                                    "charOffset": 474,
+                                    "charLength": 7,
+                                    "snippet": {
+                                        "text": "\"1.6.2\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 21,
+                                    "endLine": 26,
+                                    "snippet": {
+                                        "text": "json = \"20240303\"\nandroidxJunit = \"1.2.1\"\nandroidxTestRunner = \"1.6.2\"\nandroidxTestCore = \"1.6.1\"\n\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Change to 1.7.0"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "gradle/libs.versions.toml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 23,
+                                                "startColumn": 23,
+                                                "charOffset": 475,
+                                                "endLine": 23,
+                                                "endColumn": 28,
+                                                "charLength": 5
+                                            },
+                                            "insertedContent": {
+                                                "text": "1.7.0"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "3d5661b608fb2347"
+                    }
+                },
+                {
+                    "ruleId": "GradleDependency",
+                    "ruleIndex": 2,
+                    "message": {
+                        "text": "A newer version of androidx.test:core than 1.6.1 is available: 1.7.0"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "gradle/libs.versions.toml"
+                                },
+                                "region": {
+                                    "startLine": 24,
+                                    "startColumn": 20,
+                                    "endLine": 24,
+                                    "endColumn": 27,
+                                    "charOffset": 501,
+                                    "charLength": 7,
+                                    "snippet": {
+                                        "text": "\"1.6.1\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 22,
+                                    "endLine": 27,
+                                    "snippet": {
+                                        "text": "androidxJunit = \"1.2.1\"\nandroidxTestRunner = \"1.6.2\"\nandroidxTestCore = \"1.6.1\"\n\n[libraries]\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Change to 1.7.0"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "gradle/libs.versions.toml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 24,
+                                                "startColumn": 21,
+                                                "charOffset": 502,
+                                                "endLine": 24,
+                                                "endColumn": 26,
+                                                "charLength": 5
+                                            },
+                                            "insertedContent": {
+                                                "text": "1.7.0"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "788cab34417cf439"
+                    }
+                },
+                {
+                    "ruleId": "NewerVersionAvailable",
+                    "ruleIndex": 4,
+                    "message": {
+                        "text": "A newer version of org.jetbrains.kotlin.plugin.compose than 2.4.21 is available: 2.5.0"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "gradle/libs.versions.toml"
+                                },
+                                "region": {
+                                    "startLine": 3,
+                                    "startColumn": 10,
+                                    "endLine": 3,
+                                    "endColumn": 18,
+                                    "charOffset": 34,
+                                    "charLength": 8,
+                                    "snippet": {
+                                        "text": "\"2.4.21\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 1,
+                                    "endLine": 6,
+                                    "snippet": {
+                                        "text": "[versions]\nagp = \"9.5.3\"\nkotlin = \"2.4.21\"\nksp = \"2.3.16\"\ngeckoview = \"162.0.20261214154921\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Change to 2.5.0"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "gradle/libs.versions.toml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 3,
+                                                "startColumn": 11,
+                                                "charOffset": 35,
+                                                "endLine": 3,
+                                                "endColumn": 17,
+                                                "charLength": 6
+                                            },
+                                            "insertedContent": {
+                                                "text": "2.5.0"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "fd386bb776a58341"
+                    }
+                },
+                {
+                    "ruleId": "NewerVersionAvailable",
+                    "ruleIndex": 4,
+                    "message": {
+                        "text": "A newer version of org.json:json than 20240303 is available: 20261213"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "gradle/libs.versions.toml"
+                                },
+                                "region": {
+                                    "startLine": 21,
+                                    "startColumn": 8,
+                                    "endLine": 21,
+                                    "endColumn": 18,
+                                    "charOffset": 418,
+                                    "charLength": 10,
+                                    "snippet": {
+                                        "text": "\"20240303\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 19,
+                                    "endLine": 24,
+                                    "snippet": {
+                                        "text": "webkit = \"1.18.0\"\njunit = \"4.13.2\"\njson = \"20240303\"\nandroidxJunit = \"1.2.1\"\nandroidxTestRunner = \"1.6.2\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Change to 20261213"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "gradle/libs.versions.toml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 21,
+                                                "startColumn": 9,
+                                                "charOffset": 419,
+                                                "endLine": 21,
+                                                "endColumn": 17,
+                                                "charLength": 8
+                                            },
+                                            "insertedContent": {
+                                                "text": "20261213"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "10af9a0f43748292"
+                    }
+                },
+                {
+                    "ruleId": "RestrictedApi",
+                    "ruleIndex": 10,
+                    "message": {
+                        "text": "WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST can only be accessed from within the same library group (referenced groupId=androidx.webkit from groupId=LoxryBrowser)",
+                        "markdown": "WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST can only be accessed from within the same library group (referenced groupId=`androidx.webkit` from groupId=`LoxryBrowser`)"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 152,
+                                    "startColumn": 66,
+                                    "endLine": 152,
+                                    "endColumn": 98,
+                                    "charOffset": 7054,
+                                    "charLength": 32,
+                                    "snippet": {
+                                        "text": "REQUESTED_WITH_HEADER_ALLOW_LIST"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 150,
+                                    "endLine": 155,
+                                    "snippet": {
+                                        "text": "            if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(this, s.safeBrowsing)\n            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(this, s.webDarkMode)\n            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) WebSettingsCompat.setRequestedWithHeaderOriginAllowList(this, emptySet())\n        }\n        val cm = cookieManager(wv)\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "9fb8e8ab8aeafeea"
+                    }
+                },
+                {
+                    "ruleId": "ConfigurationScreenWidthHeight",
+                    "ruleIndex": 1,
+                    "message": {
+                        "text": "Using Configuration.screenWidthDp instead of LocalWindowInfo.current.containerSize"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/tabs/TabsScreen.kt"
+                                },
+                                "region": {
+                                    "startLine": 92,
+                                    "startColumn": 16,
+                                    "endLine": 92,
+                                    "endColumn": 56,
+                                    "charOffset": 4337,
+                                    "charLength": 40,
+                                    "snippet": {
+                                        "text": "LocalConfiguration.current.screenWidthDp"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 90,
+                                    "endLine": 95,
+                                    "snippet": {
+                                        "text": "    val groups = all.mapNotNull { it.groupName }.distinct()\n    val shown = if (group == null) all else all.filter { it.groupName == group }\n    val wide = LocalConfiguration.current.screenWidthDp\n    val columns = when {\n        wide >= 900 -> 4\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "7d2622daf440e8d0"
+                    }
+                },
+                {
+                    "ruleId": "ModifierParameter",
+                    "ruleIndex": 3,
+                    "message": {
+                        "text": "Modifier parameter should be the first optional parameter"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/components/Components.kt"
+                                },
+                                "region": {
+                                    "startLine": 152,
+                                    "startColumn": 48,
+                                    "endLine": 152,
+                                    "endColumn": 56,
+                                    "charOffset": 6757,
+                                    "charLength": 8,
+                                    "snippet": {
+                                        "text": "modifier"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 150,
+                                    "endLine": 155,
+                                    "snippet": {
+                                        "text": "/** Site icon: the favicon when the engine reported one, otherwise a monogram tile. */\n@Composable\nfun SiteAvatar(host: String, size: Dp = 48.dp, modifier: Modifier = Modifier, icon: ImageBitmap? = null) {\n    val clean = host.removePrefix(\"www.\").removePrefix(\"m.\")\n    val favicon = icon ?: remember(clean) { com.loxry.browser.ui.Favicons.get(clean) }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "48b501f15ac1d764"
+                    }
+                },
+                {
+                    "ruleId": "ObsoleteSdkInt",
+                    "ruleIndex": 5,
+                    "message": {
+                        "text": "This folder configuration (v26) is unnecessary; minSdkVersion is 29. Merge all the resources in this folder into mipmap-anydpi.",
+                        "markdown": "This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 29. Merge all the resources in this folder into `mipmap-anydpi`."
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/res/mipmap-anydpi-v26"
+                                },
+                                "region": {
+                                    "startLine": 1
+                                }                            }
+                        }
+                    ],
+                    "fixes": [
+                    ],
+                    "partialFingerprints": {
+                    }
+                },
+                {
+                    "ruleId": "StaticFieldLeak",
+                    "ruleIndex": 11,
+                    "message": {
+                        "text": "This field leaks a context object"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/BrowserViewModel.kt"
+                                },
+                                "region": {
+                                    "startLine": 71,
+                                    "startColumn": 5,
+                                    "endLine": 72,
+                                    "endColumn": 37,
+                                    "charOffset": 3585,
+                                    "charLength": 128,
+                                    "snippet": {
+                                        "text": "/** The single GeckoView instance and the WebView container; set by the host composable. */\n    var geckoView: GeckoView? = null"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 69,
+                                    "endLine": 75,
+                                    "snippet": {
+                                        "text": "    private var suggestJob: Job? = null\n\n    /** The single GeckoView instance and the WebView container; set by the host composable. */\n    var geckoView: GeckoView? = null\n    var webContainer: android.widget.FrameLayout? = null\n\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "37f934b1da313a9e"
+                    }
+                },
+                {
+                    "ruleId": "StaticFieldLeak",
+                    "ruleIndex": 11,
+                    "message": {
+                        "text": "This field leaks a context object"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/BrowserViewModel.kt"
+                                },
+                                "region": {
+                                    "startLine": 73,
+                                    "startColumn": 5,
+                                    "endLine": 73,
+                                    "endColumn": 57,
+                                    "charOffset": 3718,
+                                    "charLength": 52,
+                                    "snippet": {
+                                        "text": "var webContainer: android.widget.FrameLayout? = null"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 71,
+                                    "endLine": 76,
+                                    "snippet": {
+                                        "text": "    /** The single GeckoView instance and the WebView container; set by the host composable. */\n    var geckoView: GeckoView? = null\n    var webContainer: android.widget.FrameLayout? = null\n\n    val shieldToday = c.shield.daily(java.text.SimpleDateFormat(\"yyyy-MM-dd\", java.util.Locale.US).format(java.util.Date()))\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "e5b9bcd8ba888012"
+                    }
+                },
+                {
+                    "ruleId": "AutoboxingStateCreation",
+                    "ruleIndex": 0,
+                    "message": {
+                        "text": "Prefer mutableFloatStateOf instead of mutableStateOf",
+                        "markdown": "Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/settings/SettingsScreen.kt"
+                                },
+                                "region": {
+                                    "startLine": 423,
+                                    "startColumn": 42,
+                                    "endLine": 423,
+                                    "endColumn": 56,
+                                    "charOffset": 24430,
+                                    "charLength": 14,
+                                    "snippet": {
+                                        "text": "mutableStateOf"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 421,
+                                    "endLine": 426,
+                                    "snippet": {
+                                        "text": "private fun Accessibility(vm: BrowserViewModel) {\n    val s by vm.settings.collectAsState()\n    var scale by remember(s.fontScale) { mutableStateOf(s.fontScale) }\n    Spacer(Modifier.height(8.dp))\n    SettingsGroup {\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with mutableFloatStateOf"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/java/com/loxry/browser/ui/settings/SettingsScreen.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 423,
+                                                "startColumn": 42,
+                                                "charOffset": 24430,
+                                                "endLine": 423,
+                                                "endColumn": 56,
+                                                "charLength": 14
+                                            },
+                                            "insertedContent": {
+                                                "text": "androidx.compose.runtime.mutableFloatStateOf"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "96d6eff09cf5db88"
+                    }
+                },
+                {
+                    "ruleId": "UnusedResources",
+                    "ruleIndex": 12,
+                    "message": {
+                        "text": "The resource R.color.loxry_icon_bg appears to be unused",
+                        "markdown": "The resource `R.color.loxry_icon_bg` appears to be unused"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/res/values/colors.xml"
+                                },
+                                "region": {
+                                    "startLine": 4,
+                                    "startColumn": 12,
+                                    "endLine": 4,
+                                    "endColumn": 32,
+                                    "charOffset": 120,
+                                    "charLength": 20,
+                                    "snippet": {
+                                        "text": "name=\"loxry_icon_bg\""
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 2,
+                                    "endLine": 6,
+                                    "snippet": {
+                                        "text": "    <color name=\"loxry_black\">#FF000000</color>\n    <color name=\"loxry_violet\">#FF8B5CF6</color>\n    <color name=\"loxry_icon_bg\">#FF0B0914</color>\n</resources>\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "2a303d90d2872fc7"
+                    }
+                },
+                {
+                    "ruleId": "ReportShortcutUsage",
+                    "ruleIndex": 8,
+                    "message": {
+                        "text": "Calling this method indicates use of dynamic shortcuts, but there are no calls to methods that track shortcut usage, such as pushDynamicShortcut or reportShortcutUsed. Calling these methods is recommended, as they track shortcut usage and allow launchers to adjust which shortcuts appear based on activation history. Please see https://developer.android.com/develop/ui/views/launch/shortcuts/managing-shortcuts#track-usage",
+                        "markdown": "Calling this method indicates use of dynamic shortcuts, but there are no calls to methods that track shortcut usage, such as `pushDynamicShortcut` or `reportShortcutUsed`. Calling these methods is recommended, as they track shortcut usage and allow launchers to adjust which shortcuts appear based on activation history. Please see https://developer.android.com/develop/ui/views/launch/shortcuts/managing-shortcuts#track-usage"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/MainActivity.kt"
+                                },
+                                "region": {
+                                    "startLine": 247,
+                                    "startColumn": 13,
+                                    "endLine": 254,
+                                    "endColumn": 14,
+                                    "charOffset": 11665,
+                                    "charLength": 375,
+                                    "snippet": {
+                                        "text": "androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(\n                this,\n                listOf(\n                    shortcut(\"new_tab\", \"New tab\", ACTION_NEW_TAB),\n                    shortcut(\"private_tab\", \"New private tab\", ACTION_NEW_PRIVATE_TAB),\n                    shortcut(\"scan_qr\", \"Scan QR code\", ACTION_SCAN_QR),\n                ),\n            )"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 245,
+                                    "endLine": 257,
+                                    "snippet": {
+                                        "text": "                .build()\n        runCatching {\n            androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(\n                this,\n                listOf(\n                    shortcut(\"new_tab\", \"New tab\", ACTION_NEW_TAB),\n                    shortcut(\"private_tab\", \"New private tab\", ACTION_NEW_PRIVATE_TAB),\n                    shortcut(\"scan_qr\", \"Scan QR code\", ACTION_SCAN_QR),\n                ),\n            )\n        }\n    }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "e0d741ed62f235ba"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 13,
+                    "message": {
+                        "text": "Use the KTX extension function String.toColorInt instead?",
+                        "markdown": "Use the KTX extension function `String.toColorInt` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/dialogs/BrowserDialogs.kt"
+                                },
+                                "region": {
+                                    "startLine": 179,
+                                    "startColumn": 55,
+                                    "endLine": 179,
+                                    "endColumn": 91,
+                                    "charOffset": 9700,
+                                    "charLength": 36,
+                                    "snippet": {
+                                        "text": "android.graphics.Color.parseColor(c)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 177,
+                                    "endLine": 182,
+                                    "snippet": {
+                                        "text": "                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 5.dp)) {\n                                row.forEach { c ->\n                                    val color = Color(android.graphics.Color.parseColor(c))\n                                    Box(Modifier.size(40.dp).clip(CircleShape).background(color)\n                                        .border(if (hex.equals(c, true)) 3.dp else 1.dp, MaterialTheme.colorScheme.primary, CircleShape)\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the toColorInt extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/java/com/loxry/browser/ui/dialogs/BrowserDialogs.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 179,
+                                                "startColumn": 55,
+                                                "charOffset": 9700,
+                                                "endLine": 179,
+                                                "endColumn": 91,
+                                                "charLength": 36
+                                            },
+                                            "insertedContent": {
+                                                "text": "c.toColorInt()"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "5ccbcc0775c8ff51"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 13,
+                    "message": {
+                        "text": "Use the KTX extension property View.isVisible instead?",
+                        "markdown": "Use the KTX extension property `View.isVisible` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/browser/BrowserScreen.kt"
+                                },
+                                "region": {
+                                    "startLine": 293,
+                                    "startColumn": 18,
+                                    "endLine": 293,
+                                    "endColumn": 77,
+                                    "charOffset": 14772,
+                                    "charLength": 59,
+                                    "snippet": {
+                                        "text": "holder.geckoRefresh.visibility == android.view.View.VISIBLE"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 291,
+                                    "endLine": 296,
+                                    "snippet": {
+                                        "text": "        val outgoing = vm.tabs.tabs.firstOrNull {\n            (outgoingWeb != null && it.webView === outgoingWeb) ||\n                (holder.geckoRefresh.visibility == android.view.View.VISIBLE && holder.gecko.session != null && it.session === holder.gecko.session)\n        }\n        if (outgoing != null && outgoing !== t && !outgoing.showHome) {\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the isVisible extension property"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/java/com/loxry/browser/ui/browser/BrowserScreen.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 293,
+                                                "startColumn": 18,
+                                                "charOffset": 14772,
+                                                "endLine": 293,
+                                                "endColumn": 77,
+                                                "charLength": 59
+                                            },
+                                            "insertedContent": {
+                                                "text": "holder.geckoRefresh.isVisible"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "4ac020d16b2a4c4f"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 13,
+                    "message": {
+                        "text": "Use the KTX extension function ViewGroup.isEmpty instead?",
+                        "markdown": "Use the KTX extension function `ViewGroup.isEmpty` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/browser/BrowserScreen.kt"
+                                },
+                                "region": {
+                                    "startLine": 384,
+                                    "startColumn": 17,
+                                    "endLine": 384,
+                                    "endColumn": 35,
+                                    "charOffset": 19270,
+                                    "charLength": 18,
+                                    "snippet": {
+                                        "text": "fl.childCount == 0"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 382,
+                                    "endLine": 387,
+                                    "snippet": {
+                                        "text": "        factory = { ctx -> FrameLayout(ctx).apply { setBackgroundColor(AColor.BLACK) } },\n        update = { fl ->\n            if (fl.childCount == 0 || fl.getChildAt(0) !== view) {\n                fl.removeAllViews()\n                (view.parent as? ViewGroup)?.removeView(view)\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the isEmpty extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/java/com/loxry/browser/ui/browser/BrowserScreen.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 384,
+                                                "startColumn": 17,
+                                                "charOffset": 19270,
+                                                "endLine": 384,
+                                                "endColumn": 35,
+                                                "charLength": 18
+                                            },
+                                            "insertedContent": {
+                                                "text": "fl.isEmpty()"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "ed412f3578ffe962"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 13,
+                    "message": {
+                        "text": "Use the KTX function createBitmap instead?",
+                        "markdown": "Use the KTX function `createBitmap` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                },
+                                "region": {
+                                    "startLine": 465,
+                                    "startColumn": 56,
+                                    "endLine": 465,
+                                    "endColumn": 106,
+                                    "charOffset": 23049,
+                                    "charLength": 50,
+                                    "snippet": {
+                                        "text": "Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 463,
+                                    "endLine": 468,
+                                    "snippet": {
+                                        "text": "        override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean = true\n\n        override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)\n    }\n\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the createBitmap function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/java/com/loxry/browser/engine/ChromiumEngine.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 465,
+                                                "startColumn": 56,
+                                                "charOffset": 23049,
+                                                "endLine": 465,
+                                                "endColumn": 106,
+                                                "charLength": 50
+                                            },
+                                            "insertedContent": {
+                                                "text": "createBitmap(1, 1)"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "142ab2be415139ac"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 13,
+                    "message": {
+                        "text": "Use the KTX extension function String.toUri instead?",
+                        "markdown": "Use the KTX extension function `String.toUri` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/ui/components/Components.kt"
+                                },
+                                "region": {
+                                    "startLine": 110,
+                                    "startColumn": 35,
+                                    "endLine": 110,
+                                    "endColumn": 48,
+                                    "charOffset": 4542,
+                                    "charLength": 13,
+                                    "snippet": {
+                                        "text": "Uri.parse(id)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 108,
+                                    "endLine": 113,
+                                    "snippet": {
+                                        "text": "                when {\n                    id.startsWith(\"content://\") || id.startsWith(\"file://\") -> {\n                        val uri = Uri.parse(id)\n                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }\n                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the toUri extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/java/com/loxry/browser/ui/components/Components.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 110,
+                                                "startColumn": 35,
+                                                "charOffset": 4542,
+                                                "endLine": 110,
+                                                "endColumn": 48,
+                                                "charLength": 13
+                                            },
+                                            "insertedContent": {
+                                                "text": "id.toUri()"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "3294e3d4f64ce662"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 13,
+                    "message": {
+                        "text": "Use the KTX extension function String.toUri instead?",
+                        "markdown": "Use the KTX extension function `String.toUri` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/java/com/loxry/browser/MainActivity.kt"
+                                },
+                                "region": {
+                                    "startLine": 310,
+                                    "startColumn": 44,
+                                    "endLine": 310,
+                                    "endColumn": 58,
+                                    "charOffset": 14453,
+                                    "charLength": 14,
+                                    "snippet": {
+                                        "text": "Uri.parse(uri)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 308,
+                                    "endLine": 313,
+                                    "snippet": {
+                                        "text": "                }\n            } else {\n                Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addCategory(Intent.CATEGORY_BROWSABLE)\n            }\n            if (intent.`package` == packageName) return\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the toUri extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/java/com/loxry/browser/MainActivity.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 310,
+                                                "startColumn": 44,
+                                                "charOffset": 14453,
+                                                "endLine": 310,
+                                                "endColumn": 58,
+                                                "charLength": 14
+                                            },
+                                            "insertedContent": {
+                                                "text": "uri.toUri()"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "7f3fb6a1e76df029"
+                    }
+                }
+            ]
+        }
+    ]
+}

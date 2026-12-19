@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.loxry.browser.FilterEngineTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-19T19:09:18.660Z" hostname="runnervmee2he" time="0.685">
+  <properties/>
+  <testcase name="performance" classname="com.loxry.browser.FilterEngineTest" time="0.66"/>
+  <testcase name="cosmetic" classname="com.loxry.browser.FilterEngineTest" time="0.003"/>
+  <testcase name="helpers" classname="com.loxry.browser.FilterEngineTest" time="0.0"/>
+  <testcase name="network" classname="com.loxry.browser.FilterEngineTest" time="0.003"/>
+  <system-out><![CDATA[5k lookups over 40k rules: 87 ms
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

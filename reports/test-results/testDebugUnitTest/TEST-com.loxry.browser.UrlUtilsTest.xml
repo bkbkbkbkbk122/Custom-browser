@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.loxry.browser.UrlUtilsTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-19T19:09:19.348Z" hostname="runnervmee2he" time="0.015">
+  <properties/>
+  <testcase name="addsHttpsToHostnames" classname="com.loxry.browser.UrlUtilsTest" time="0.002"/>
+  <testcase name="parsesOpenSearchSuggestions" classname="com.loxry.browser.UrlUtilsTest" time="0.007"/>
+  <testcase name="customEngineNeedsPlaceholder" classname="com.loxry.browser.UrlUtilsTest" time="0.0"/>
+  <testcase name="hosts" classname="com.loxry.browser.UrlUtilsTest" time="0.0"/>
+  <testcase name="downloadSafety" classname="com.loxry.browser.UrlUtilsTest" time="0.001"/>
+  <testcase name="keepsFullUrls" classname="com.loxry.browser.UrlUtilsTest" time="0.0"/>
+  <testcase name="searchesEverythingElse" classname="com.loxry.browser.UrlUtilsTest" time="0.001"/>
+  <testcase name="comparesVersions" classname="com.loxry.browser.UrlUtilsTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
