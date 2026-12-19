@@ -11,7 +11,7 @@ import androidx.room.RoomDatabase
         SavedTab::class, ClosedTab::class, Shortcut::class, SiteSetting::class, ShieldDaily::class,
     ],
     version = 1,
-    exportSchema = true,
+    exportSchema = false,
 )
 abstract class LoxryDatabase : RoomDatabase() {
     abstract fun history(): HistoryDao
