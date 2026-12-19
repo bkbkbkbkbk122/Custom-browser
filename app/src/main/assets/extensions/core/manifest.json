@@ -1,0 +1,33 @@
+{
+  "manifest_version": 2,
+  "name": "Loxry Core",
+  "version": "1.0.0",
+  "description": "Loxry Shield filter engine and Reader mode.",
+  "browser_specific_settings": {
+    "gecko": { "id": "core@loxry.app" }
+  },
+  "background": {
+    "scripts": ["filters.js", "background.js"],
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": false
+    }
+  ],
+  "permissions": [
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons",
+    "webRequest",
+    "webRequestBlocking",
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "<all_urls>"
+  ]
+}

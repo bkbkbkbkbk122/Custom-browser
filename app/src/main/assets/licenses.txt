@@ -1,0 +1,26 @@
+Loxry Browser
+Copyright (c) 2026 Loxry contributors. Loxry's own code is licensed under the MIT License.
+
+Loxry includes or uses the following open-source software:
+
+Mozilla GeckoView — Mozilla Public License 2.0
+https://mozilla.org/MPL/2.0/ · Source: https://hg.mozilla.org/releases/mozilla-release
+
+Android Jetpack (AndroidX: Activity, Compose, Core, Lifecycle, Room, DataStore, Biometric, SplashScreen, Fragment, SwipeRefreshLayout) — Apache License 2.0
+https://www.apache.org/licenses/LICENSE-2.0
+
+Kotlin and kotlinx.coroutines — Apache License 2.0
+
+Material Icons — Apache License 2.0
+
+ZXing and ZXing Android Embedded (QR scanning) — Apache License 2.0
+https://github.com/zxing/zxing · https://github.com/journeyapps/zxing-android-embedded
+
+Inter typeface by Rasmus Andersson — SIL Open Font License 1.1
+https://openfontlicense.org
+
+Filter lists (downloaded at runtime, not bundled):
+EasyList and EasyPrivacy — dual licensed GPL v3 / Creative Commons Attribution-ShareAlike 3.0
+https://easylist.to
+
+Loxry is not affiliated with or endorsed by Mozilla. Firefox is a trademark of the Mozilla Foundation.

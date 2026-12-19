@@ -1,0 +1,171 @@
+package com.loxry.browser
+
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.loxry.browser.data.SettingsRepository.K
+import com.loxry.browser.data.ShieldLevel
+import com.loxry.browser.data.db.LoxryDatabase
+import com.loxry.browser.shield.ShieldManager
+import com.loxry.browser.ui.BrowserViewModel
+import com.loxry.browser.ui.Screen
+import com.loxry.browser.ui.SettingsPage
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import org.mozilla.geckoview.GeckoSession
+import java.io.File
+
+/**
+ * End-to-end tests against the real GeckoView engine and real websites.
+ * Requires network access on the device/emulator.
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class BrowserInstrumentedTest {
+    private val app get() = ApplicationProvider.getApplicationContext<LoxryApp>()
+    private val c get() = app.container
+    private val instr get() = InstrumentationRegistry.getInstrumentation()
+
+    private fun <T> main(block: () -> T): T {
+        var r: T? = null
+        instr.runOnMainSync { r = block() }
+        @Suppress("UNCHECKED_CAST")
+        return r as T
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long = 60_000, cond: () -> Boolean) {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            if (main(cond)) return
+            Thread.sleep(250)
+        }
+        throw AssertionError("Timed out waiting for: $what")
+    }
+
+    private fun screenshot(name: String) {
+        Thread.sleep(1500)
+        val bmp: Bitmap = instr.uiAutomation.takeScreenshot() ?: return
+        val dir = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        Log.i("LoxryTest", "Saved screenshot $name")
+    }
+
+    @Before
+    fun setUp() = runBlocking {
+        c.settingsRepo.set(K.onboardingDone, true)
+        c.settingsRepo.set(K.secureScreenPrivate, false)
+    }
+
+    @Test
+    fun a_startsAndLoadsRealWebsite() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("tabs restored") { c.tabs.ready }
+            main { c.tabs.newTab("https://example.com/", private = false) }
+            waitFor("example.com title") { c.tabs.selected?.title?.contains("Example Domain") == true }
+            waitFor("secure connection info") { c.tabs.selected?.security?.secure == true }
+            waitFor("history recorded", 20_000) {
+                runBlocking { c.db.history().search("example.com", 5).isNotEmpty() }
+            }
+        }
+    }
+
+    @Test
+    fun b_privateTabsDoNotRecordHistory() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("ready") { c.tabs.ready }
+            main { c.tabs.newTab("https://www.iana.org/help/example-domains", private = true) }
+            waitFor("private page loaded") { c.tabs.selected?.title?.isNotBlank() == true && c.tabs.selected?.loading == false }
+            Thread.sleep(2000)
+            val recorded = runBlocking { c.db.history().search("iana.org", 5) }
+            assertTrue("private visit must not be in history", recorded.isEmpty())
+            main { c.tabs.closeAll(private = true) }
+        }
+    }
+
+    @Test
+    fun c_shieldEngineBlocksRequests() {
+        runBlocking {
+            c.settingsRepo.set(K.shieldEnabled, true)
+            c.settingsRepo.set(K.customFilterRules, "||example.org^")
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("ready") { c.tabs.ready }
+            waitFor("filter engine connected", 90_000) { c.shield.engineConnected }
+            waitFor("custom rules compiled", 90_000) { c.shield.lists.any { it.id == "custom" && it.rules > 0 } }
+            runBlocking { c.shield.resetStats() }
+            val page = "data:text/html,<html><body><h1>Shield test</h1><img src='https://example.org/loxry-shield-test.png'></body></html>"
+            main {
+                val tab = c.tabs.newTab(null, private = false)
+                tab.showHome = false
+                c.tabs.ensureSession(tab).load(GeckoSession.Loader().uri(page).flags(GeckoSession.LOAD_FLAGS_FORCE_ALLOW_DATA_URI))
+            }
+            waitFor("blocked request counted", 30_000) {
+                runBlocking { c.shield.flush() }
+                runBlocking { c.shield.totals.first().any { it.category == ShieldManager.CAT_CUSTOM && it.total > 0 } }
+            }
+        }
+        runBlocking { c.settingsRepo.set(K.customFilterRules, "") }
+    }
+
+    @Test
+    fun d_tabsArePersistedForRestore() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("ready") { c.tabs.ready }
+            main { c.tabs.newTab("https://example.com/?restore-test", private = false) }
+            waitFor("loaded") { c.tabs.selected?.title?.contains("Example") == true }
+            runBlocking { c.tabs.persistNow() }
+            val saved = runBlocking { c.db.tabs().all() }
+            assertTrue(saved.any { it.url.contains("restore-test") && !it.sessionState.isNullOrBlank() })
+        }
+    }
+
+    @Test
+    fun e_screenshotTour() {
+        runBlocking {
+            c.settingsRepo.set(K.shieldLevel, ShieldLevel.STANDARD.name)
+            c.settingsRepo.set(K.customFilterRules, "")
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitFor("ready") { c.tabs.ready }
+            lateinit var vm: BrowserViewModel
+            scenario.onActivity { vm = ViewModelProvider(it)[BrowserViewModel::class.java] }
+            main {
+                c.tabs.closeAll(private = false)
+                c.tabs.selected?.let { c.tabs.goHome(it) }
+                vm.screen = Screen.BROWSER
+            }
+            screenshot("01-homepage")
+            main { c.tabs.newTab("https://en.wikipedia.org/wiki/Web_browser", private = false) }
+            waitFor("wikipedia") { c.tabs.selected?.title?.contains("Wikipedia") == true && c.tabs.selected?.loading == false }
+            screenshot("02-website")
+            main { c.tabs.newTab("https://www.mozilla.org/", private = false) }
+            waitFor("mozilla") { c.tabs.selected?.loading == false && c.tabs.selected?.title?.isNotBlank() == true }
+            Thread.sleep(2500)
+            main { vm.showMenu = true }
+            screenshot("03-menu")
+            main { vm.showMenu = false; vm.openTabs() }
+            screenshot("04-tabs")
+            main { vm.screen = Screen.SHIELD }
+            screenshot("05-shield")
+            main { vm.screen = Screen.EXTENSIONS }
+            screenshot("06-extensions")
+            main { vm.settingsPage = SettingsPage.ROOT; vm.screen = Screen.SETTINGS }
+            screenshot("07-settings")
+            main { vm.settingsPage = SettingsPage.PRIVACY }
+            screenshot("08-privacy")
+            main { vm.screen = Screen.BROWSER; vm.newTab(true); vm.editing = false }
+            screenshot("09-private")
+            main { c.tabs.closeAll(private = true) }
+        }
+    }
+}
