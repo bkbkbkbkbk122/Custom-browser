@@ -485,7 +485,7 @@ private fun HomePage(vm: BrowserViewModel) {
                 Spacer(Modifier.height(28.dp))
             }
             if (!private) {
-                val tiles = buildList {
+                val tiles = buildList<Triple<String, String, com.loxry.browser.data.db.Shortcut?>> {
                     if (settings.showShortcuts) shortcuts.forEach { add(Triple(it.title, it.url, it)) }
                     if (settings.showTopSites) topSites.filter { t -> none { it.second == t.url } }
                         .distinctBy { UrlUtils.host(it.url) }.forEach { add(Triple(it.title.ifBlank { UrlUtils.displayHost(it.url) }, it.url, null)) }
