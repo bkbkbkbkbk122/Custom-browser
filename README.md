@@ -5,8 +5,8 @@
 <h1 align="center">Loxry Browser</h1>
 
 <p align="center">
-  A fast, private Android browser built on Mozilla GeckoView — with built-in ad blocking (Loxry Shield),
-  real Firefox WebExtension support and a premium OLED-first design.
+  A fast, private Android browser with <b>two engines</b> — Chromium (like Chrome and Brave) and Gecko (Firefox) —
+  built-in ad blocking (Loxry Shield), real Firefox extensions, and a homepage with changing wallpapers.
 </p>
 
 <p align="center">
@@ -22,17 +22,15 @@
 
 Captured automatically from the real app on an Android 14 emulator by the instrumentation test suite (`BrowserInstrumentedTest.e_screenshotTour`).
 
-| Homepage | Website | Menu |
-|---|---|---|
-| ![](docs/screenshots/01-homepage.png) | ![](docs/screenshots/02-website.png) | ![](docs/screenshots/03-menu.png) |
-| **Tabs** | **Loxry Shield** | **Extensions** |
-| ![](docs/screenshots/04-tabs.png) | ![](docs/screenshots/05-shield.png) | ![](docs/screenshots/06-extensions.png) |
-| **Settings** | **Privacy & security** | **Private tab** |
-| ![](docs/screenshots/07-settings.png) | ![](docs/screenshots/08-privacy.png) | ![](docs/screenshots/09-private.png) |
+| Homepage | Website (Chromium) | Shields panel | Menu (Gecko tab) | Tabs |
+|---|---|---|---|---|
+| ![](docs/screenshots/01-homepage.png) | ![](docs/screenshots/02-website.png) | ![](docs/screenshots/03-shields.png) | ![](docs/screenshots/04-menu.png) | ![](docs/screenshots/05-tabs.png) |
+| **Shield dashboard** | **Browser engine** | **Appearance** | **New tab** | **Private tab** |
+| ![](docs/screenshots/06-shield.png) | ![](docs/screenshots/07-engine.png) | ![](docs/screenshots/08-appearance.png) | ![](docs/screenshots/09-new-tab.png) | ![](docs/screenshots/10-private.png) |
 
 ## Install
 
-1. Download `Loxry-Browser-v1.0.0.apk` from [Releases](../../releases/latest). It is a universal APK (arm64-v8a, armeabi-v7a, x86_64).
+1. Download `Loxry-Browser-v2.0.0.apk` from [Releases](../../releases/latest). It is a universal APK (arm64-v8a, armeabi-v7a, x86_64).
    Smaller per-architecture APKs are attached to the release as well — most phones need `arm64-v8a`.
 2. Open the file on your phone and allow installing from your browser/file manager when Android asks.
 3. Optional: *Settings › Make Loxry your default browser*.
@@ -41,8 +39,27 @@ Captured automatically from the real app on an Android 14 emulator by the instru
 
 ## Features
 
+### Two engines
+| | Chromium | Gecko |
+|---|---|---|
+| Engine | Blink via Android System WebView (same as Chrome/Brave) | Mozilla GeckoView 162 (same as Firefox) |
+| Loxry Shield (EasyList, EasyPrivacy, custom rules) | ✓ | ✓ |
+| Enhanced Tracking Protection | — | ✓ |
+| Firefox extensions | — | ✓ |
+| DNS over HTTPS, fingerprinting protection | — (Android Private DNS) | ✓ |
+| Dark mode for websites | ✓ | via Dark Reader |
+| Isolated private tabs | ✓ (WebView profiles) | ✓ |
+
+Pick the default in *Settings › Browser engine*; move any tab with *Use Gecko / Use Chromium*.
+
+### Look & feel
+Brave-style layout (address bar + Shields button on top, navigation bar below, hides while scrolling) or a single
+floating bar; homepage with full-screen wallpapers, live Shield stats, clock and shortcuts; 8 original wallpapers
+that rotate per tab or per day, your own photo, or an optional photo of the day; 6 accent colors; OLED black,
+dark and light themes; Material You.
+
 ### Browsing
-- Mozilla **GeckoView 162** engine (same engine as Firefox for Android)
+- Engines: see above
 - Multiple tabs, **private tabs** with isolated storage, **tab groups**, live page previews in the tab overview
 - **Session restore** after closing the app or a crash; **recently closed tabs**
 - History, bookmarks with folders, frequently-visited sites and shortcuts on the homepage
@@ -53,6 +70,7 @@ Captured automatically from the real app on an Android 14 emulator by the instru
 - DuckDuckGo, Brave Search, Google, Bing, Startpage or any custom engine (`%s` template)
 - QR code scanner, URL sharing, swipe the address bar to switch tabs, pull to refresh
 - Long-press menus for links and images (open in new/private tab, copy, share, download image)
+- Translate page, Save as PDF / Print, home-screen shortcuts (new tab, private tab, scan QR)
 - Android autofill / password manager support (GeckoView's native autofill integration)
 
 ### Loxry Shield (ad & tracker blocking)
@@ -126,14 +144,15 @@ Single Gradle module, organised by layer:
 
 ```
 com.loxry.browser
-├── engine/       GeckoEngine (runtime + settings), TabManager, Tab, prompts, permissions, error pages
-├── shield/       ShieldManager (ETP stats + built-in filter extension messaging)
+├── engine/       GeckoEngine + ChromiumEngine, TabManager (engine-neutral), Tab, prompts, permissions, error pages
+├── shield/       ShieldManager + FilterEngine (Kotlin port for Chromium; JS version runs as a Gecko extension)
 ├── extensions/   ExtensionManager (WebExtensionController)
 ├── downloads/    DownloadController (MediaStore)
 ├── data/         Room database + DAOs, DataStore settings
 ├── search/       Search engines, URL handling, suggestions
 └── ui/           Jetpack Compose: browser chrome, tabs, library, Shield, extensions, settings, onboarding, theme
-assets/extensions/core/   Loxry Shield filter engine + Reader mode (WebExtension, JavaScript)
+assets/extensions/core/   Loxry Shield filter engine + Reader mode for Gecko (WebExtension, JavaScript)
+assets/reader.js          Reader mode for Chromium · assets/wallpapers/  original wallpapers (tools/generate_wallpapers.py)
 ```
 
 Kotlin · Jetpack Compose · Material 3 (custom design system) · Coroutines/Flow/StateFlow · Room · DataStore · MVVM ·

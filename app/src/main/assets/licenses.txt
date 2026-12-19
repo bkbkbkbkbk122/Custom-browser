@@ -9,6 +9,9 @@ https://mozilla.org/MPL/2.0/ · Source: https://hg.mozilla.org/releases/mozilla-
 Android Jetpack (AndroidX: Activity, Compose, Core, Lifecycle, Room, DataStore, Biometric, SplashScreen, Fragment, SwipeRefreshLayout) — Apache License 2.0
 https://www.apache.org/licenses/LICENSE-2.0
 
+AndroidX WebKit — Apache License 2.0
+Chromium (via the device's Android System WebView, not bundled) — BSD-style license
+
 Kotlin and kotlinx.coroutines — Apache License 2.0
 
 Material Icons — Apache License 2.0
@@ -18,6 +21,8 @@ https://github.com/zxing/zxing · https://github.com/journeyapps/zxing-android-e
 
 Inter typeface by Rasmus Andersson — SIL Open Font License 1.1
 https://openfontlicense.org
+
+Wallpapers: original Loxry artwork (MIT). Optional photo of the day: © the photographers credited on the homepage, via Bing.
 
 Filter lists (downloaded at runtime, not bundled):
 EasyList and EasyPrivacy — dual licensed GPL v3 / Creative Commons Attribution-ShareAlike 3.0
