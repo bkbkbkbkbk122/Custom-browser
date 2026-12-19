@@ -53,7 +53,7 @@ class BrowserInstrumentedTest {
     }
 
     private fun screenshot(name: String) {
-        Thread.sleep(1500)
+        Thread.sleep(2500)
         val bmp: Bitmap = instr.uiAutomation.takeScreenshot() ?: return
         val dir = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -61,17 +61,10 @@ class BrowserInstrumentedTest {
     }
 
     /**
-     * MainActivity is singleTask, which ActivityScenario cannot close reliably, so all tests share one
-     * launched activity (the same way a user keeps one browser window open).
+     * MainActivity is singleTask, which ActivityScenario cannot close reliably. Each test launches it and
+     * leaves it open; the test runner finishes leftover activities between tests.
      */
-    private fun shared(): ActivityScenario<MainActivity> {
-        scenario?.let { return it }
-        return ActivityScenario.launch(MainActivity::class.java).also { scenario = it }
-    }
-
-    companion object {
-        private var scenario: ActivityScenario<MainActivity>? = null
-    }
+    private fun shared(): ActivityScenario<MainActivity> = ActivityScenario.launch(MainActivity::class.java)
 
     @Before
     fun setUp() = runBlocking {
@@ -136,6 +129,9 @@ class BrowserInstrumentedTest {
             waitFor("ready") { c.tabs.ready }
             main { c.tabs.newTab("https://example.com/?restore-test", private = false) }
             waitFor("loaded") { c.tabs.selected?.title?.contains("Example") == true }
+            waitFor("session state captured") {
+                c.tabs.tabs.any { it.url.contains("restore-test") && !it.sessionState.isNullOrBlank() }
+            }
             runBlocking { c.tabs.persistNow() }
             val saved = runBlocking { c.db.tabs().all() }
             assertTrue(saved.any { it.url.contains("restore-test") && !it.sessionState.isNullOrBlank() })
