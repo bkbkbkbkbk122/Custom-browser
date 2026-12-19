@@ -180,6 +180,21 @@ fun BrowserChrome(vm: BrowserViewModel) {
     val brave = settings.toolbarLayout == ToolbarLayout.BRAVE
     val home = tab == null || tab.showHome
     val barsHidden = vm.tabs.barsHidden && !home && !vm.findInPage
+    // On the homepage the wallpaper runs edge to edge, behind transparent bars.
+    val homeWallpaper = if (home && tab != null) (if (tab.isPrivate) "nebula" else vm.wallpaperFor(tab, settings)) else "none"
+    val onWallpaper = homeWallpaper != "none"
+    val lightContent = onWallpaper && wallpaperIsDark(homeWallpaper)
+    val view = androidx.compose.ui.platform.LocalView.current
+    val darkTheme = LocalLoxry.current.isDark
+    val overlayScreen = vm.screen != Screen.BROWSER || vm.editing
+    androidx.compose.runtime.SideEffect {
+        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+        val lightIcons = if (overlayScreen) darkTheme else if (onWallpaper) lightContent else darkTheme
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !lightIcons
+            isAppearanceLightNavigationBars = !lightIcons
+        }
+    }
 
     BackHandler(enabled = vm.screen == Screen.BROWSER && !vm.editing) {
         when {
@@ -190,7 +205,8 @@ fun BrowserChrome(vm: BrowserViewModel) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().background(if (tab?.isPrivate == true && home) Color.Black else MaterialTheme.colorScheme.background)) {
+        if (onWallpaper) WallpaperBackground(homeWallpaper)
         Column(
             Modifier
                 .fillMaxSize()
@@ -199,14 +215,14 @@ fun BrowserChrome(vm: BrowserViewModel) {
         ) {
             if (!hideChrome) {
                 if (brave) {
-                    AnimatedVisibility(!barsHidden, enter = expandVertically(), exit = shrinkVertically()) { TopBar(vm, tab, settings.swipeToSwitchTabs) }
+                    AnimatedVisibility(!barsHidden, enter = expandVertically(), exit = shrinkVertically()) { BarColors(onWallpaper, lightContent) { TopBar(vm, tab, settings.swipeToSwitchTabs, onWallpaper, lightContent) } }
                 } else if (settings.toolbarPosition == ToolbarPosition.TOP) {
                     CompactBar(vm, tab, settings.swipeToSwitchTabs, settings.haptics, top = true)
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                EngineHost(vm, tab, settings.pullToRefresh)
-                if (tab != null && tab.showHome) HomePage(vm)
+                EngineHost(vm, tab, settings.pullToRefresh, visible = !home)
+                if (tab != null && tab.showHome) HomePage(vm, homeWallpaper)
                 if (vm.findInPage && tab != null) FindBar(vm, tab, onClose = { vm.findInPage = false }, modifier = Modifier.align(Alignment.TopCenter))
                 if (vm.immersive && !vm.tabs.fullscreen) {
                     Surface(
@@ -218,7 +234,7 @@ fun BrowserChrome(vm: BrowserViewModel) {
             }
             if (!hideChrome) {
                 if (brave) {
-                    AnimatedVisibility(!barsHidden, enter = expandVertically(), exit = shrinkVertically()) { BottomNav(vm, tab, settings.haptics) }
+                    AnimatedVisibility(!barsHidden, enter = expandVertically(), exit = shrinkVertically()) { BarColors(onWallpaper, lightContent) { BottomNav(vm, tab, settings.haptics, onWallpaper) } }
                 } else if (settings.toolbarPosition != ToolbarPosition.TOP) {
                     CompactBar(vm, tab, settings.swipeToSwitchTabs, settings.haptics, top = false)
                 }
@@ -236,7 +252,7 @@ fun BrowserChrome(vm: BrowserViewModel) {
 // ------------------------------------------------------------------------------------------- engine host
 
 @Composable
-private fun EngineHost(vm: BrowserViewModel, tab: Tab?, pullToRefresh: Boolean) {
+private fun EngineHost(vm: BrowserViewModel, tab: Tab?, pullToRefresh: Boolean, visible: Boolean) {
     val bg = MaterialTheme.colorScheme.background.toArgb()
     val accent = MaterialTheme.colorScheme.primary.toArgb()
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh.toArgb()
@@ -308,7 +324,21 @@ private fun EngineHost(vm: BrowserViewModel, tab: Tab?, pullToRefresh: Boolean) 
             }
         }
     }
-    AndroidView(factory = { holder.root }, modifier = Modifier.fillMaxSize())
+    AndroidView(
+        factory = { holder.root },
+        update = { it.visibility = if (visible) android.view.View.VISIBLE else android.view.View.INVISIBLE },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+/** Content colors for bars drawn over the homepage wallpaper. */
+@Composable
+private fun BarColors(onWallpaper: Boolean, light: Boolean, content: @Composable () -> Unit) {
+    if (!onWallpaper) { content(); return }
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides if (light) Color.White else Color(0xFF141320),
+        content = content,
+    )
 }
 
 private suspend fun <T> org.mozilla.geckoview.GeckoResult<T>.awaitValue(): T? =
@@ -370,7 +400,7 @@ private fun SecurityIcon(tab: Tab?, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = !home || tab?.isPrivate == true) {
         when {
             tab?.isPrivate == true && home -> Icon(Icons.Outlined.VisibilityOff, "Private", tint = LoxryColors.VioletBright)
-            home -> Icon(Icons.Default.Search, null, tint = x.subtle)
+            home -> Icon(Icons.Default.Search, null, tint = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.8f))
             tab?.security?.secure == true -> Icon(Icons.Default.Lock, "Connection is secure", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp))
             else -> Icon(Icons.Default.LockOpen, "Not secure", tint = LoxryColors.Warning, modifier = Modifier.size(19.dp))
         }
@@ -378,21 +408,27 @@ private fun SecurityIcon(tab: Tab?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(vm: BrowserViewModel, tab: Tab?, swipeTabs: Boolean) {
+private fun TopBar(vm: BrowserViewModel, tab: Tab?, swipeTabs: Boolean, onWallpaper: Boolean = false, light: Boolean = false) {
     val x = LocalLoxry.current
     val home = tab == null || tab.showHome
     val progress by animateFloatAsState((tab?.progress ?: 0) / 100f, label = "progress")
     val siteSettings by vm.siteSettings.collectAsState()
     val settings by vm.settings.collectAsState()
     val shieldOff = tab != null && siteSettings.any { it.host == tab.host && it.shieldDisabled }
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+    val pill = when {
+        onWallpaper && light -> Color.White.copy(alpha = 0.18f)
+        onWallpaper -> Color.White.copy(alpha = 0.7f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val hintColor = if (onWallpaper && light) Color.White.copy(alpha = 0.8f) else x.subtle
+    Column(Modifier.fillMaxWidth().background(if (onWallpaper) Color.Transparent else MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier
                     .weight(1f)
                     .height(46.dp)
                     .clip(RoundedCornerShape(23.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(pill)
                     .swipeTabs(vm, tab, swipeTabs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -400,7 +436,7 @@ private fun TopBar(vm: BrowserViewModel, tab: Tab?, swipeTabs: Boolean) {
                 Text(
                     if (home) "Search or type a URL" else UrlUtils.displayHost(tab?.url).ifBlank { tab?.url.orEmpty() },
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (home) FontWeight.Normal else FontWeight.Medium),
-                    color = if (home) x.subtle else MaterialTheme.colorScheme.onSurface,
+                    color = if (home) hintColor else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).clickable { vm.startEditing() }.padding(vertical = 12.dp),
                 )
@@ -439,13 +475,13 @@ private fun ShieldButton(count: Int, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BottomNav(vm: BrowserViewModel, tab: Tab?, hapticsOn: Boolean) {
+private fun BottomNav(vm: BrowserViewModel, tab: Tab?, hapticsOn: Boolean, onWallpaper: Boolean = false) {
     val haptics = LocalHapticFeedback.current
     val x = LocalLoxry.current
     val home = tab == null || tab.showHome
     val private = tab?.isPrivate == true
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    Column(Modifier.fillMaxWidth().background(if (onWallpaper) Color.Transparent else MaterialTheme.colorScheme.background)) {
+        if (!onWallpaper) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.goBack() }, enabled = !home) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
             IconButton(onClick = { tab?.let { vm.tabs.goForward(it) } }, enabled = tab?.canGoForward == true && !home) { Icon(Icons.AutoMirrored.Filled.ArrowForward, "Forward") }
@@ -518,11 +554,11 @@ private fun TabCountButton(count: Int, private: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
-                .border(1.8.dp, if (private) LoxryColors.VioletBright else MaterialTheme.colorScheme.onSurface, RoundedCornerShape(7.dp)),
+                .border(1.8.dp, if (private) LoxryColors.VioletBright else androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(7.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Text(if (count > 99) ":D" else count.toString(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                color = if (private) LoxryColors.VioletBright else MaterialTheme.colorScheme.onSurface)
+                color = if (private) LoxryColors.VioletBright else androidx.compose.material3.LocalContentColor.current)
         }
     }
 }
@@ -620,7 +656,7 @@ private fun SuggestionRow(icon: ImageVector, title: String, subtitle: String?, o
 // ------------------------------------------------------------------------------------------- homepage
 
 @Composable
-private fun HomePage(vm: BrowserViewModel) {
+private fun HomePage(vm: BrowserViewModel, wallpaper: String) {
     val settings by vm.settings.collectAsState()
     val shortcuts by vm.shortcuts.collectAsState()
     val topSites by vm.topSites.collectAsState()
@@ -629,15 +665,13 @@ private fun HomePage(vm: BrowserViewModel) {
     val tab = vm.tabs.selected
     val private = tab?.isPrivate == true
     val bridge = LocalBridge.current
-    val wallpaper = if (private) "nebula" else vm.wallpaperFor(tab, settings)
     val onImage = private || (wallpaper != "none" && wallpaperIsDark(wallpaper))
     val fg = if (onImage) Color.White else if (wallpaper == "none") MaterialTheme.colorScheme.onBackground else Color(0xFF141320)
     val shadow = if (onImage) Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 12f) else null
     val statAccent = if (onImage) accentFor(settings.accent).dark else MaterialTheme.colorScheme.primary
     val now by produceState(Calendar.getInstance()) { while (true) { value = Calendar.getInstance(); delay(15_000) } }
 
-    Box(Modifier.fillMaxSize().background(if (private) Color.Black else MaterialTheme.colorScheme.background)) {
-        WallpaperBackground(wallpaper)
+    Box(Modifier.fillMaxSize().background(if (wallpaper != "none") Color.Transparent else MaterialTheme.colorScheme.background)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
