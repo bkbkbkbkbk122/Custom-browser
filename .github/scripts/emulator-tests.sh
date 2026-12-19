@@ -6,6 +6,9 @@ OUT=emu-out
 mkdir -p "$OUT"
 adb wait-for-device
 adb shell settings put global window_animation_scale 0
+# The emulator's own launcher is slow on CI and can raise ANR dialogs over the app; hide system error dialogs.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb logcat -c
 
 APP=$(ls apks/**/*x86_64*debug*.apk apks/*x86_64*debug*.apk 2>/dev/null | head -1)
@@ -15,6 +18,7 @@ echo "app=$APP test=$TEST"
 adb install -r -g "$APP" || exit 1
 adb install -r -g "$TEST" || exit 1
 
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb shell am instrument -w -r \
   -e class com.loxry.browser.BrowserInstrumentedTest \
   com.loxry.browser.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/instrumentation.txt"
