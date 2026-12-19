@@ -19,6 +19,13 @@ jobs:
           for a in org/jetbrains/kotlin/kotlin-gradle-plugin com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin com/journeyapps/zxing-android-embedded org/jetbrains/kotlinx/kotlinx-coroutines-android; do
             echo "== $a"; curl -s $C/$a/maven-metadata.xml | grep -o '<version>[^<]*' | grep -v -E 'Beta|RC|dev|alpha|beta' | tail -4; done
           echo "== ksp gradle plugin portal"; curl -s https://plugins.gradle.org/m2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/maven-metadata.xml | grep -o '<version>[^<]*' | tail -6
+      - name: more
+        run: |
+          curl -s https://services.gradle.org/versions/all | python3 -c "import json,sys; v=[x['version'] for x in json.load(sys.stdin) if not x['snapshot'] and not x['nightly'] and not x['rcFor'] and not x['milestoneFor'] and not x['broken']]; print(v[:8])"
+          G=https://dl.google.com/dl/android/maven2
+          curl -s -o c.aar $G/androidx/core/core/1.19.1/core-1.19.1.aar && unzip -p c.aar META-INF/com/android/build/gradle/aar-metadata.properties
+          curl -s $G/com/android/tools/build/gradle/9.5.3/gradle-9.5.3.pom | grep -A3 -i 'gradle-api\|<artifactId>builder<' | head
+          curl -s $G/com/android/tools/build/gradle/maven-metadata.xml | grep -o '<version>8\.13[^<]*' | tail -3
       - name: api
         run: |
           M=https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview
@@ -30,7 +37,7 @@ jobs:
           unzip -q -o classes.jar -d cls
           cd cls
           for c in GeckoRuntime GeckoRuntimeSettings GeckoRuntimeSettings\$Builder ContentBlocking ContentBlocking\$Settings ContentBlocking\$Delegate ContentBlocking\$BlockEvent GeckoSession GeckoSessionSettings GeckoSessionSettings\$Builder GeckoSession\$ContentDelegate GeckoSession\$NavigationDelegate GeckoSession\$NavigationDelegate\$LoadRequest GeckoSession\$ProgressDelegate GeckoSession\$ProgressDelegate\$SecurityInformation GeckoSession\$HistoryDelegate GeckoSession\$PermissionDelegate GeckoSession\$PermissionDelegate\$ContentPermission GeckoSession\$PermissionDelegate\$Callback GeckoSession\$PermissionDelegate\$MediaCallback GeckoSession\$PermissionDelegate\$MediaSource GeckoSession\$PromptDelegate GeckoSession\$PromptDelegate\$BasePrompt GeckoSession\$PromptDelegate\$FilePrompt GeckoSession\$PromptDelegate\$ChoicePrompt GeckoSession\$PromptDelegate\$ChoicePrompt\$Choice GeckoSession\$PromptDelegate\$ButtonPrompt GeckoSession\$PromptDelegate\$TextPrompt GeckoSession\$PromptDelegate\$AlertPrompt GeckoSession\$PromptDelegate\$AuthPrompt GeckoSession\$PromptDelegate\$AuthPrompt\$AuthOptions GeckoSession\$PromptDelegate\$PopupPrompt GeckoSession\$PromptDelegate\$BeforeUnloadPrompt GeckoSession\$PromptDelegate\$RepostConfirmPrompt GeckoSession\$PromptDelegate\$DateTimePrompt GeckoSession\$PromptDelegate\$ColorPrompt GeckoSession\$PromptDelegate\$PromptResponse GeckoSession\$ScrollDelegate GeckoSession\$MediaDelegate GeckoSession\$SessionState GeckoSession\$Finder GeckoSession\$FinderResult GeckoSession\$SelectionActionDelegate StorageController WebExtension WebExtension\$MetaData WebExtension\$Action WebExtension\$ActionDelegate WebExtension\$MessageDelegate WebExtension\$Port WebExtension\$PortDelegate WebExtension\$TabDelegate WebExtension\$SessionTabDelegate WebExtension\$CreateTabDetails WebExtension\$Download WebExtension\$Icon WebExtension\$PermissionPromptResponse WebExtensionController WebExtensionController\$PromptDelegate WebExtensionController\$AddonManagerDelegate WebExtensionController\$EnableSource WebResponse WebRequest GeckoView GeckoResult MediaSession MediaSession\$Delegate TranslationsController Image; do
-            f="org/mozilla/geckoview/$c.class"; [ -f "$f" ] && javap -public "$f" || echo "MISSING $c"; done > ../../../api.txt 2>&1
-          cd ../../..; wc -l api.txt
+            f="org/mozilla/geckoview/$c.class"; [ -f "$f" ] && javap -public "$f" || echo "MISSING $c"; done > $GITHUB_WORKSPACE/api.txt 2>&1
+          cd $GITHUB_WORKSPACE; wc -l api.txt
       - uses: actions/upload-artifact@v4
         with: { name: api, path: api.txt }
