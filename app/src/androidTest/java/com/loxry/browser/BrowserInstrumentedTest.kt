@@ -60,6 +60,19 @@ class BrowserInstrumentedTest {
         Log.i("LoxryTest", "Saved screenshot $name")
     }
 
+    /**
+     * MainActivity is singleTask, which ActivityScenario cannot close reliably, so all tests share one
+     * launched activity (the same way a user keeps one browser window open).
+     */
+    private fun shared(): ActivityScenario<MainActivity> {
+        scenario?.let { return it }
+        return ActivityScenario.launch(MainActivity::class.java).also { scenario = it }
+    }
+
+    companion object {
+        private var scenario: ActivityScenario<MainActivity>? = null
+    }
+
     @Before
     fun setUp() = runBlocking {
         c.settingsRepo.set(K.onboardingDone, true)
@@ -68,7 +81,7 @@ class BrowserInstrumentedTest {
 
     @Test
     fun a_startsAndLoadsRealWebsite() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        shared().let {
             waitFor("tabs restored") { c.tabs.ready }
             main { c.tabs.newTab("https://example.com/", private = false) }
             waitFor("example.com title") { c.tabs.selected?.title?.contains("Example Domain") == true }
@@ -81,7 +94,7 @@ class BrowserInstrumentedTest {
 
     @Test
     fun b_privateTabsDoNotRecordHistory() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        shared().let {
             waitFor("ready") { c.tabs.ready }
             main { c.tabs.newTab("https://www.iana.org/help/example-domains", private = true) }
             waitFor("private page loaded") { c.tabs.selected?.title?.isNotBlank() == true && c.tabs.selected?.loading == false }
@@ -98,7 +111,7 @@ class BrowserInstrumentedTest {
             c.settingsRepo.set(K.shieldEnabled, true)
             c.settingsRepo.set(K.customFilterRules, "||example.org^")
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        shared().let {
             waitFor("ready") { c.tabs.ready }
             waitFor("filter engine connected", 90_000) { c.shield.engineConnected }
             waitFor("custom rules compiled", 90_000) { c.shield.lists.any { it.id == "custom" && it.rules > 0 } }
@@ -119,7 +132,7 @@ class BrowserInstrumentedTest {
 
     @Test
     fun d_tabsArePersistedForRestore() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        shared().let {
             waitFor("ready") { c.tabs.ready }
             main { c.tabs.newTab("https://example.com/?restore-test", private = false) }
             waitFor("loaded") { c.tabs.selected?.title?.contains("Example") == true }
@@ -135,7 +148,7 @@ class BrowserInstrumentedTest {
             c.settingsRepo.set(K.shieldLevel, ShieldLevel.STANDARD.name)
             c.settingsRepo.set(K.customFilterRules, "")
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        shared().let { scenario ->
             waitFor("ready") { c.tabs.ready }
             lateinit var vm: BrowserViewModel
             scenario.onActivity { vm = ViewModelProvider(it)[BrowserViewModel::class.java] }

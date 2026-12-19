@@ -134,7 +134,7 @@ jobs:
   export:
     name: Export outputs to ci-out branch
     needs: [build, instrumented]
-    if: always() && (github.event_name == 'workflow_dispatch' && inputs.export)
+    if: always() && (inputs.export || contains(github.event.head_commit.message, '[export]'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
