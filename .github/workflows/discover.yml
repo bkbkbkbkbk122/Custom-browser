@@ -6,38 +6,11 @@ jobs:
     steps:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - name: versions
+      - name: webkit
         run: |
-          set -x
-          M=https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview
-          curl -s $M/maven-metadata.xml | grep -E '<(latest|release)>' 
-          curl -s $M/maven-metadata.xml | grep -o '<version>[^<]*' | tail -8
           G=https://dl.google.com/dl/android/maven2
-          for a in com/android/tools/build/gradle androidx/compose/compose-bom androidx/room/room-runtime androidx/activity/activity-compose androidx/biometric/biometric androidx/core/core-splashscreen androidx/datastore/datastore-preferences androidx/navigation/navigation-compose androidx/lifecycle/lifecycle-runtime-compose; do
-            echo "== $a"; curl -s $G/$a/maven-metadata.xml | grep -o '<version>[^<]*' | grep -v -E 'alpha|beta|rc' | tail -3; done
-          C=https://repo1.maven.org/maven2
-          for a in org/jetbrains/kotlin/kotlin-gradle-plugin com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin com/journeyapps/zxing-android-embedded org/jetbrains/kotlinx/kotlinx-coroutines-android; do
-            echo "== $a"; curl -s $C/$a/maven-metadata.xml | grep -o '<version>[^<]*' | grep -v -E 'Beta|RC|dev|alpha|beta' | tail -4; done
-          echo "== ksp gradle plugin portal"; curl -s https://plugins.gradle.org/m2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/maven-metadata.xml | grep -o '<version>[^<]*' | tail -6
-      - name: more
-        run: |
-          curl -s https://services.gradle.org/versions/all | python3 -c "import json,sys; v=[x['version'] for x in json.load(sys.stdin) if not x['snapshot'] and not x['nightly'] and not x['rcFor'] and not x['milestoneFor'] and not x['broken']]; print(v[:8])"
-          G=https://dl.google.com/dl/android/maven2
-          curl -s -o c.aar $G/androidx/core/core/1.19.1/core-1.19.1.aar && unzip -p c.aar META-INF/com/android/build/gradle/aar-metadata.properties
-          curl -s $G/com/android/tools/build/gradle/9.5.3/gradle-9.5.3.pom | grep -A3 -i 'gradle-api\|<artifactId>builder<' | head
-          curl -s $G/com/android/tools/build/gradle/maven-metadata.xml | grep -o '<version>8\.13[^<]*' | tail -3
-      - name: api
-        run: |
-          M=https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview
-          V=$(curl -s $M/maven-metadata.xml | grep -o '<release>[^<]*' | sed 's/<release>//')
-          echo "VERSION=$V"
-          curl -s -o g.aar $M/$V/geckoview-$V.aar; ls -la g.aar
-          curl -s $M/$V/geckoview-$V.pom | head -60
-          mkdir x && cd x && unzip -q ../g.aar && ls && cat AndroidManifest.xml && ls jni || true
-          unzip -q -o classes.jar -d cls
-          cd cls
-          for c in GeckoRuntime GeckoRuntimeSettings GeckoRuntimeSettings\$Builder ContentBlocking ContentBlocking\$Settings ContentBlocking\$Delegate ContentBlocking\$BlockEvent GeckoSession GeckoSessionSettings GeckoSessionSettings\$Builder GeckoSession\$ContentDelegate GeckoSession\$NavigationDelegate GeckoSession\$NavigationDelegate\$LoadRequest GeckoSession\$ProgressDelegate GeckoSession\$ProgressDelegate\$SecurityInformation GeckoSession\$HistoryDelegate GeckoSession\$PermissionDelegate GeckoSession\$PermissionDelegate\$ContentPermission GeckoSession\$PermissionDelegate\$Callback GeckoSession\$PermissionDelegate\$MediaCallback GeckoSession\$PermissionDelegate\$MediaSource GeckoSession\$PromptDelegate GeckoSession\$PromptDelegate\$BasePrompt GeckoSession\$PromptDelegate\$FilePrompt GeckoSession\$PromptDelegate\$ChoicePrompt GeckoSession\$PromptDelegate\$ChoicePrompt\$Choice GeckoSession\$PromptDelegate\$ButtonPrompt GeckoSession\$PromptDelegate\$TextPrompt GeckoSession\$PromptDelegate\$AlertPrompt GeckoSession\$PromptDelegate\$AuthPrompt GeckoSession\$PromptDelegate\$AuthPrompt\$AuthOptions GeckoSession\$PromptDelegate\$PopupPrompt GeckoSession\$PromptDelegate\$BeforeUnloadPrompt GeckoSession\$PromptDelegate\$RepostConfirmPrompt GeckoSession\$PromptDelegate\$DateTimePrompt GeckoSession\$PromptDelegate\$ColorPrompt GeckoSession\$PromptDelegate\$PromptResponse GeckoSession\$ScrollDelegate GeckoSession\$MediaDelegate GeckoSession\$SessionState GeckoSession\$Finder GeckoSession\$FinderResult GeckoSession\$SelectionActionDelegate StorageController WebExtension WebExtension\$MetaData WebExtension\$Action WebExtension\$ActionDelegate WebExtension\$MessageDelegate WebExtension\$Port WebExtension\$PortDelegate WebExtension\$TabDelegate WebExtension\$SessionTabDelegate WebExtension\$CreateTabDetails WebExtension\$Download WebExtension\$Icon WebExtension\$PermissionPromptResponse WebExtensionController WebExtensionController\$PromptDelegate WebExtensionController\$AddonManagerDelegate WebExtensionController\$EnableSource WebResponse WebRequest GeckoView GeckoResult MediaSession MediaSession\$Delegate TranslationsController Image; do
-            f="org/mozilla/geckoview/$c.class"; [ -f "$f" ] && javap -public "$f" || echo "MISSING $c"; done > $GITHUB_WORKSPACE/api.txt 2>&1
-          cd $GITHUB_WORKSPACE; wc -l api.txt; cat api.txt
-      - uses: actions/upload-artifact@v4
-        with: { name: api, path: api.txt }
+          curl -s $G/androidx/webkit/webkit/maven-metadata.xml | grep -o '<version>[^<]*' | tail -6
+          V=$(curl -s $G/androidx/webkit/webkit/maven-metadata.xml | grep -o '<version>[^<]*' | grep -v -E 'alpha|beta|rc' | tail -1 | sed 's/<version>//')
+          echo "STABLE=$V"
+          curl -s -o w.aar $G/androidx/webkit/webkit/$V/webkit-$V.aar && mkdir w && cd w && unzip -q ../w.aar && unzip -p ../w.aar META-INF/com/android/build/gradle/aar-metadata.properties; unzip -q classes.jar -d c
+          for k in ProfileStore Profile WebViewCompat WebSettingsCompat WebViewFeature; do javap -public c/androidx/webkit/$k.class 2>&1 | grep -v -E '^\s*$' | head -70; done
