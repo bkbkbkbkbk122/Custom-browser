@@ -223,12 +223,23 @@ private fun GeckoHost(vm: BrowserViewModel, tab: Tab?, pullToRefresh: Boolean) {
         while (!session.isOpen && tries++ < 150) delay(16)
         if (!session.isOpen) return@LaunchedEffect
         if (holder.gecko.session !== session) {
+            val outgoing = vm.tabs.tabs.firstOrNull { it.session === holder.gecko.session }
+            if (outgoing != null && !outgoing.showHome && holder.gecko.session != null) {
+                // Live preview for the tab overview, taken before the view switches away from it.
+                val shot = kotlinx.coroutines.withTimeoutOrNull(400) { holder.gecko.capturePixels().awaitValue() }
+                if (shot != null) vm.tabs.setThumbnail(outgoing, shot)
+            }
             holder.gecko.releaseSession()
             holder.gecko.setSession(session)
         }
     }
     AndroidView(factory = { holder.root }, modifier = Modifier.fillMaxSize())
 }
+
+private suspend fun <T> org.mozilla.geckoview.GeckoResult<T>.awaitValue(): T? =
+    kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+        accept({ v -> if (cont.isActive) cont.resumeWith(Result.success(v)) }, { if (cont.isActive) cont.resumeWith(Result.success(null)) })
+    }
 
 private class GeckoHolder(context: Context) {
     val gecko = GeckoView(context).apply {
@@ -454,7 +465,11 @@ private fun HomePage(vm: BrowserViewModel) {
     val private = tab?.isPrivate == true
     val x = LocalLoxry.current
     val wallpaperOn = !private && settings.wallpaper != "none"
-    val onWallpaper = if (wallpaperOn && (x.isDark || settings.wallpaper.startsWith("content"))) Color.White else MaterialTheme.colorScheme.onBackground
+    // Text sits directly on the wallpaper, so its color follows the wallpaper rather than the app theme.
+    val wallpaperIsDark = settings.wallpaper.startsWith("content") ||
+        (com.loxry.browser.ui.components.Wallpapers.firstOrNull { it.id == settings.wallpaper }?.dark ?: x.isDark)
+    val onWallpaper = if (wallpaperOn && wallpaperIsDark) Color.White
+        else if (wallpaperOn) Color(0xFF141320) else MaterialTheme.colorScheme.onBackground
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (wallpaperOn) WallpaperBackground(settings.wallpaper)
         if (private) WallpaperBackground("nebula")

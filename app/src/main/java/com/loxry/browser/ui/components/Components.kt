@@ -79,7 +79,7 @@ fun GlassSurface(
 }
 
 /** Built-in wallpapers are painted gradients so they are crisp at any size and cost nothing to ship. */
-data class WallpaperStyle(val id: String, val name: String, val colors: List<Color>)
+data class WallpaperStyle(val id: String, val name: String, val colors: List<Color>, val dark: Boolean = true)
 
 val Wallpapers = listOf(
     WallpaperStyle("none", "None", emptyList()),
@@ -88,7 +88,7 @@ val Wallpapers = listOf(
     WallpaperStyle("midnight", "Midnight", listOf(Color(0xFF0B1630), Color(0xFF03050C), Color(0xFF1B1140))),
     WallpaperStyle("ember", "Ember", listOf(Color(0xFF3D0F1F), Color(0xFF0D0507), Color(0xFF4A2508))),
     WallpaperStyle("lagoon", "Lagoon", listOf(Color(0xFF053B3B), Color(0xFF020C12), Color(0xFF0C2850))),
-    WallpaperStyle("dawn", "Dawn", listOf(Color(0xFFFFE6F0), Color(0xFFEDE7FF), Color(0xFFDDF6FF))),
+    WallpaperStyle("dawn", "Dawn", listOf(Color(0xFFFFE6F0), Color(0xFFEDE7FF), Color(0xFFDDF6FF)), dark = false),
 )
 
 @Composable
