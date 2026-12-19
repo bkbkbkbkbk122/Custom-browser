@@ -196,6 +196,32 @@ private fun PromptDialog(p: PromptRequest, remove: () -> Unit) {
             )
         }
         is PromptRequest.DateTime -> LaunchedEffect(p) { showDateTime(context, p) { remove() } }
+        is PromptRequest.Js -> {
+            var value by remember(p) { mutableStateOf(p.defaultValue.orEmpty()) }
+            val title = when (p.kind) {
+                PromptRequest.Js.Kind.BEFORE_UNLOAD -> "Leave this page?"
+                else -> origin.ifBlank { "This page says" }
+            }
+            AlertDialog(
+                onDismissRequest = { finish { p.dismiss() } },
+                title = { Text(title) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(if (p.kind == PromptRequest.Js.Kind.BEFORE_UNLOAD) "Changes you made may not be saved." else p.message)
+                        if (p.kind == PromptRequest.Js.Kind.PROMPT) {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(value, { value = it }, singleLine = true)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { finish { p.confirm(value) } }) { Text(if (p.kind == PromptRequest.Js.Kind.BEFORE_UNLOAD) "Leave" else "OK") }
+                },
+                dismissButton = if (p.kind == PromptRequest.Js.Kind.ALERT) null else ({
+                    TextButton(onClick = { finish { p.dismiss() } }) { Text(if (p.kind == PromptRequest.Js.Kind.BEFORE_UNLOAD) "Stay" else "Cancel") }
+                }),
+            )
+        }
         is PromptRequest.File -> Unit
     }
 }
@@ -295,6 +321,23 @@ private fun PermissionDialog(req: PermissionRequest, perms: PermissionController
             text = { Text(PermissionController.question(req.permission.permission, host.ifBlank { "this site" })) },
             confirmButton = { TextButton(onClick = { perms.answerContent(req, true) }) { Text("Allow") } },
             dismissButton = { TextButton(onClick = { perms.answerContent(req, false) }) { Text("Block") } },
+        )
+        is PermissionRequest.WebMedia -> {
+            val what = listOfNotNull(if (req.wantsVideo) "camera" else null, if (req.wantsAudio) "microphone" else null).joinToString(" and ")
+            AlertDialog(
+                onDismissRequest = { perms.answerWebMedia(req, false) },
+                title = { Text(if (what.isNotEmpty()) "Use your $what?" else "Play protected content?") },
+                text = { Text(if (what.isNotEmpty()) "${req.origin} wants to use your $what." else "${req.origin} wants to play DRM-protected media.") },
+                confirmButton = { TextButton(onClick = { perms.answerWebMedia(req, true) }) { Text("Allow") } },
+                dismissButton = { TextButton(onClick = { perms.answerWebMedia(req, false) }) { Text("Block") } },
+            )
+        }
+        is PermissionRequest.WebGeo -> AlertDialog(
+            onDismissRequest = { perms.answerWebGeo(req, false) },
+            title = { Text("Location") },
+            text = { Text("Allow ${UrlUtils.host(req.origin).ifBlank { req.origin }} to access your location?") },
+            confirmButton = { TextButton(onClick = { perms.answerWebGeo(req, true) }) { Text("Allow") } },
+            dismissButton = { TextButton(onClick = { perms.answerWebGeo(req, false) }) { Text("Block") } },
         )
         is PermissionRequest.Media -> {
             var video by remember(req) { mutableStateOf(req.video.firstOrNull { it.source == MediaSource.SOURCE_CAMERA } ?: req.video.firstOrNull()) }
@@ -412,9 +455,8 @@ private fun ExtensionPopupSheet(vm: BrowserViewModel) {
 private fun ContextMenuSheet(vm: BrowserViewModel) {
     val req = vm.tabs.contextMenu ?: return
     val context = LocalContext.current
-    val el = req.element
-    val link = el.linkUri
-    val src = el.srcUri
+    val link = req.linkUri
+    val src = req.srcUri
     fun close() {
         vm.tabs.contextMenu = null
     }
@@ -434,12 +476,12 @@ private fun ContextMenuSheet(vm: BrowserViewModel) {
                 item("Open in new tab") { vm.openInNewTab(link, private = req.tab.isPrivate, background = true); vm.tabs.emit(UiEvent.Message("Opened in background tab")) }
                 if (!req.tab.isPrivate) item("Open in private tab") { vm.openInNewTab(link, private = true) }
                 item("Copy link") { copy(link) }
-                item("Share link") { com.loxry.browser.ui.browser.LocalBridgeHolder.bridge?.share(link, el.title ?: link) }
+                item("Share link") { com.loxry.browser.ui.browser.LocalBridgeHolder.bridge?.share(link, req.title ?: link) }
             }
             if (src != null) {
                 item("Open image in new tab") { vm.openInNewTab(src, private = req.tab.isPrivate) }
                 item("Copy image address") { copy(src) }
-                if (UrlUtils.isHttp(src)) item("Download image") { vm.downloadUrl(src, req.tab.isPrivate) }
+                if (UrlUtils.isHttp(src)) item("Download image") { vm.downloadUrl(src, req.tab) }
             }
         }
     }

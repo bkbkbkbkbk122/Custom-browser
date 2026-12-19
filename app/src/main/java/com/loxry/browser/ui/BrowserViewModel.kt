@@ -23,6 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,7 +33,7 @@ import org.mozilla.geckoview.GeckoView
 enum class Screen { BROWSER, TABS, HISTORY, BOOKMARKS, DOWNLOADS, SHIELD, EXTENSIONS, SETTINGS }
 
 enum class SettingsPage(val title: String) {
-    ROOT("Settings"), APPEARANCE("Appearance"), HOMEPAGE("Homepage"), SEARCH("Search engines"),
+    ROOT("Settings"), ENGINE("Browser engine"), APPEARANCE("Appearance"), HOMEPAGE("Homepage"), SEARCH("Search engines"),
     PRIVACY("Privacy & security"), DOWNLOADS("Downloads"), ACCESSIBILITY("Accessibility"), TABS("Tab management"),
     PERMISSIONS("Website permissions"), ADVANCED("Advanced"), DATA("Browsing data"), ABOUT("About Loxry"), LICENSES("Open-source licenses"),
 }
@@ -55,6 +57,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     var settingsPage by mutableStateOf(SettingsPage.ROOT)
     var showMenu by mutableStateOf(false)
     var showSiteInfo by mutableStateOf(false)
+    var showShields by mutableStateOf(false)
     var editing by mutableStateOf(false)
     var findInPage by mutableStateOf(false)
     var immersive by mutableStateOf(false)
@@ -65,8 +68,73 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
     private var suggestJob: Job? = null
 
-    /** The single GeckoView instance; set by the host composable. */
+    /** The single GeckoView instance and the WebView container; set by the host composable. */
     var geckoView: GeckoView? = null
+    var webContainer: android.widget.FrameLayout? = null
+
+    val shieldToday = c.shield.daily(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()))
+        .map { list -> list.sumOf { it.total } }.stateIn(viewModelScope, SharingStarted.Lazily, 0L)
+
+    // ---- Homepage wallpapers
+    private val wallpaperOverrides = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    var dailyCredit by mutableStateOf<String?>(null)
+        private set
+    private var dailyFile by mutableStateOf<String?>(null)
+
+    fun wallpaperFor(tab: com.loxry.browser.engine.Tab?, s: BrowserSettings): String {
+        tab?.id?.let { wallpaperOverrides[it] }?.let { return it }
+        if (s.dailyPhoto) dailyFile?.let { return it }
+        val pool = com.loxry.browser.ui.components.Wallpapers.map { it.id }.filter { it != "none" }
+        return when (s.wallpaperRotation) {
+            com.loxry.browser.data.WallpaperRotation.FIXED -> s.wallpaper
+            com.loxry.browser.data.WallpaperRotation.DAILY -> pool[java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR) % pool.size]
+            com.loxry.browser.data.WallpaperRotation.EVERY_TAB -> pool[Math.floorMod((tab?.id ?: "").hashCode(), pool.size)]
+        }
+    }
+
+    fun shuffleWallpaper(tab: com.loxry.browser.engine.Tab?) {
+        val current = wallpaperFor(tab, settings.value)
+        val pool = com.loxry.browser.ui.components.Wallpapers.map { it.id }.filter { it != "none" && it != current }
+        wallpaperOverrides[tab?.id ?: ""] = pool.random()
+    }
+
+    init {
+        viewModelScope.launch {
+            settings.map { it.dailyPhoto }.distinctUntilChanged().collect { on ->
+                if (on) DailyPhoto.load(getApplication())?.let { (file, credit) -> dailyFile = file; dailyCredit = credit }
+                else { dailyFile = null; dailyCredit = null }
+            }
+        }
+    }
+
+    /** Opens the page through Google's page translator (the URL is sent to Google). */
+    fun translate(tab: com.loxry.browser.engine.Tab) {
+        val lang = java.util.Locale.getDefault().language.ifBlank { "en" }
+        val url = "https://translate.google.com/translate?sl=auto&tl=$lang&u=" + java.net.URLEncoder.encode(tab.url, "UTF-8")
+        tabs.load(tab, url)
+        tabs.emit(com.loxry.browser.engine.UiEvent.Message("Translating with Google Translate"))
+    }
+
+    /** Removes cookies and storage for the tab's site in the tab's engine. */
+    fun clearSiteData(tab: com.loxry.browser.engine.Tab) {
+        val host = tab.host
+        val base = UrlUtils.baseDomain(host)
+        if (tab.isChromium) {
+            val wv = tab.webView
+            val cm = if (wv != null) c.chromium.cookieManager(wv) else android.webkit.CookieManager.getInstance()
+            listOf("https://$host", "http://$host", "https://$base").forEach { origin ->
+                cm.getCookie(origin)?.split(';')?.map { it.substringBefore('=').trim() }?.filter { it.isNotEmpty() }?.forEach { name ->
+                    cm.setCookie(origin, "$name=; Max-Age=0; Path=/")
+                    cm.setCookie(origin, "$name=; Max-Age=0; Path=/; Domain=.$base")
+                }
+                android.webkit.WebStorage.getInstance().deleteOrigin(origin)
+            }
+            cm.flush()
+        } else {
+            c.runtime.storageController.clearDataFromBaseDomain(base, org.mozilla.geckoview.StorageController.ClearFlags.ALL)
+        }
+        tabs.emit(com.loxry.browser.engine.UiEvent.Message("Cookies and site data cleared for $base"))
+    }
 
     fun <T> set(key: Preferences.Key<T>, value: T) {
         viewModelScope.launch { c.settingsRepo.set(key, value) }
@@ -126,15 +194,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Captures a live preview of the visible page for the tab overview. */
     fun captureCurrent(then: (() -> Unit)? = null) {
-        val tab = tabs.selected
-        val view = geckoView
-        if (tab == null || view == null || tab.showHome || view.session == null) {
-            then?.invoke(); return
-        }
-        view.capturePixels().accept({ bmp: Bitmap? ->
-            if (bmp != null) tabs.setThumbnail(tab, bmp)
-            then?.invoke()
-        }, { then?.invoke() })
+        com.loxry.browser.ui.browser.captureVisible(this) { then?.invoke() }
     }
 
     fun openTabs() {
@@ -146,7 +206,7 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         val tab = tabs.selected ?: return false
         if (tab.showHome) return false
         if (tab.canGoBack) {
-            tab.session?.goBack(); return true
+            tabs.goBack(tab); return true
         }
         if (tab.parentId != null && tabs.tabs.any { it.id == tab.parentId }) {
             tabs.close(tab, remember = true); return true
@@ -183,8 +243,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteHistory(id: Long) = viewModelScope.launch(Dispatchers.IO) { c.db.history().delete(id) }
     fun deleteDownload(id: Long) = viewModelScope.launch(Dispatchers.IO) { c.db.downloads().delete(id) }
 
-    /** Fetches a URL through Gecko's network stack and hands it to the download manager. */
-    fun downloadUrl(url: String, private: Boolean) {
+    /** Downloads a URL with the tab's engine networking (cookies included), via the download manager. */
+    fun downloadUrl(url: String, tab: com.loxry.browser.engine.Tab) {
+        val private = tab.isPrivate
+        val wv = tab.webView
+        if (tab.isChromium && wv != null) {
+            c.downloads.onHttpDownload(url, wv.settings.userAgentString, null, null, -1, private, c.chromium.cookieManager(wv).getCookie(url))
+            return
+        }
         val executor = org.mozilla.geckoview.GeckoWebExecutor(c.runtime)
         val request = org.mozilla.geckoview.WebRequest(url)
         val result = if (private) executor.fetch(request, org.mozilla.geckoview.GeckoWebExecutor.FETCH_FLAGS_PRIVATE) else executor.fetch(request)

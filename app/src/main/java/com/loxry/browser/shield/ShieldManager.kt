@@ -40,6 +40,7 @@ data class FilterListStatus(val id: String, val title: String, val rules: Int, v
  *     blocking and cosmetic CSS. It reports actual blocked request counts back over native messaging.
  */
 class ShieldManager(
+    private val context: android.content.Context,
     private val runtime: GeckoRuntime,
     private val settingsRepo: SettingsRepository,
     private val db: LoxryDatabase,
@@ -59,6 +60,22 @@ class ShieldManager(
         private set
     var engineConnected by mutableStateOf(false)
         private set
+
+    // ---- Chromium engine: the same rules evaluated in Kotlin (FilterEngine) inside shouldInterceptRequest.
+    @Volatile private var native = FilterEngine()
+    @Volatile private var nativeEnabled = false
+    @Volatile private var nativeCosmetic = "off"
+    @Volatile private var nativeAllow: Set<String> = emptySet()
+    val nativeLists = mutableStateListOf<FilterListStatus>()
+    var nativeRules by mutableIntStateOf(0)
+        private set
+    var nativeCosmeticRules by mutableIntStateOf(0)
+        private set
+    var nativeUpdating by mutableStateOf(false)
+        private set
+    private var nativeKey = ""
+    private val nativePending = ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
+    private val listDir = java.io.File(context.filesDir, "filterlists").apply { mkdirs() }
 
     private var port: WebExtension.Port? = null
     private var lastConfig: JSONObject? = null
@@ -82,6 +99,27 @@ class ShieldManager(
             combine(settingsRepo.settings, exceptions) { s, ex -> buildConfig(s, ex) }.collect { cfg ->
                 lastConfig = cfg
                 port?.postMessage(cfg)
+                applyNative(cfg, force = false)
+            }
+        }
+        // Deliver Chromium-engine block counts to the UI once a second.
+        scope.launch {
+            while (true) {
+                delay(1_000)
+                if (nativePending.isEmpty()) continue
+                nativePending.keys.toList().forEach { key ->
+                    val n = nativePending.remove(key)?.get() ?: return@forEach
+                    val (page, list) = key.split('\u0000').let { it[0] to it.getOrElse(1) { "easylist" } }
+                    add(categoryForList(list), n.toLong())
+                    onFilterBlocked?.invoke(page, n)
+                }
+            }
+        }
+        // Automatic list updates (lists older than 4 days are re-downloaded).
+        scope.launch {
+            while (true) {
+                delay(6 * 60 * 60_000L)
+                lastConfig?.let { applyNative(it, force = false, rebuildAlways = true) }
             }
         }
         // Flush block counters to the database in batches.
@@ -123,9 +161,80 @@ class ShieldManager(
     }
 
     fun updateListsNow() {
+        lastConfig?.let { applyNative(it, force = true, rebuildAlways = true) }
         val p = port ?: return
         updating = true
         p.postMessage(JSONObject().put("type", "update"))
+    }
+
+    /** Chromium engine: returns the matching list id when the request must be blocked. Thread-safe. */
+    fun nativeBlock(url: String, typeBit: Int, pageUrl: String?): String? {
+        if (!nativeEnabled) return null
+        val top = FilterEngine.hostOf(pageUrl)
+        if (top.isNotEmpty() && FilterEngine.suffixes(top).any { it in nativeAllow }) return null
+        val list = native.match(url, typeBit, pageUrl, pageUrl) ?: return null
+        nativePending.computeIfAbsent(top + "\u0000" + list) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
+        return list
+    }
+
+    fun nativeCss(host: String): String {
+        if (!nativeEnabled || FilterEngine.suffixes(host).any { it in nativeAllow }) return ""
+        return native.cssFor(host, nativeCosmetic)
+    }
+
+    private fun categoryForList(list: String) = when (list) {
+        "easyprivacy" -> CAT_FILTER_TRACKERS
+        "custom" -> CAT_CUSTOM
+        else -> CAT_ADS
+    }
+
+    private fun applyNative(cfg: JSONObject, force: Boolean, rebuildAlways: Boolean = false) {
+        nativeEnabled = cfg.optBoolean("enabled")
+        nativeCosmetic = cfg.optString("cosmetic", "off")
+        val allow = cfg.optJSONArray("allowlist") ?: JSONArray()
+        nativeAllow = (0 until allow.length()).map { allow.getString(it).lowercase() }.toSet()
+        val lists = cfg.optJSONArray("lists") ?: JSONArray()
+        val ids = (0 until lists.length()).map { lists.getString(it) }
+        val custom = cfg.optString("custom")
+        val key = ids.joinToString("|") + "#" + custom.hashCode()
+        if (key == nativeKey && !rebuildAlways) return
+        nativeKey = key
+        scope.launch {
+            nativeUpdating = true
+            val (engine, status) = withContext(Dispatchers.IO) {
+                val e = FilterEngine()
+                val st = ArrayList<FilterListStatus>()
+                ids.forEach { id ->
+                    val (text, updated, error) = loadList(id, force)
+                    val n = if (text.isNotEmpty()) e.addList(text, if (id in BUILTIN_LISTS) id else "custom") else 0
+                    st.add(FilterListStatus(id, BUILTIN_LISTS[id]?.first ?: id.removePrefix("https://").take(60), n, updated, error))
+                }
+                if (custom.isNotBlank()) st.add(FilterListStatus("custom", "Your custom rules", e.addList(custom, "custom"), System.currentTimeMillis(), null))
+                e to st
+            }
+            native = engine
+            nativeLists.clear(); nativeLists.addAll(status)
+            nativeRules = engine.networkCount
+            nativeCosmeticRules = engine.cosmeticCount
+            nativeUpdating = false
+        }
+    }
+
+    private fun loadList(id: String, force: Boolean): Triple<String, Long, String?> {
+        val url = BUILTIN_LISTS[id]?.second ?: id
+        val file = java.io.File(listDir, id.hashCode().toUInt().toString(16) + ".txt")
+        val fresh = file.exists() && System.currentTimeMillis() - file.lastModified() < 4 * 24 * 60 * 60_000L
+        if (fresh && !force) return Triple(file.readText(), file.lastModified(), null)
+        return try {
+            val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000 }
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            if (conn.responseCode !in 200..299 || text.length < 100) error("HTTP ${conn.responseCode}")
+            file.writeText(text)
+            Triple(text, file.lastModified(), null)
+        } catch (e: Exception) {
+            if (file.exists()) Triple(file.readText(), file.lastModified(), "Update failed: ${e.message}")
+            else Triple("", 0L, "Download failed: ${e.message}")
+        }
     }
 
     suspend fun setSiteException(host: String, disabled: Boolean, session: GeckoSession?, privateMode: Boolean) {
@@ -236,6 +345,10 @@ class ShieldManager(
 
     companion object {
         private const val TAG = "Shield"
+        val BUILTIN_LISTS = mapOf(
+            "easylist" to ("EasyList" to "https://easylist.to/easylist/easylist.txt"),
+            "easyprivacy" to ("EasyPrivacy" to "https://easylist.to/easylist/easyprivacy.txt"),
+        )
         const val CORE_ID = "core@loxry.app"
         const val CORE_URL = "resource://android/assets/extensions/core/"
         const val NATIVE_APP = "loxry"

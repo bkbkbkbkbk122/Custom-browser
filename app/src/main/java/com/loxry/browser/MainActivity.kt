@@ -46,23 +46,28 @@ import com.loxry.browser.ui.Screen
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt
 
 class MainActivity : FragmentActivity(), ActivityBridge {
+
+    companion object {
+        const val ACTION_NEW_TAB = "com.loxry.browser.action.NEW_TAB"
+        const val ACTION_NEW_PRIVATE_TAB = "com.loxry.browser.action.NEW_PRIVATE_TAB"
+        const val ACTION_SCAN_QR = "com.loxry.browser.action.SCAN_QR"
+    }
 
     private val vm: BrowserViewModel by viewModels()
     private val container get() = (application as LoxryApp).container
 
-    private var pendingFilePrompt: PromptRequest.File? = null
+    private var pendingFileResult: ((List<Uri>) -> Unit)? = null
     private var pendingPermissionCallback: ((Boolean) -> Unit)? = null
     private var backgroundedAt = 0L
     private var askedNotifications = false
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        pendingFilePrompt?.confirm(this, listOfNotNull(uri)); pendingFilePrompt = null
+        pendingFileResult?.invoke(listOfNotNull(uri)); pendingFileResult = null
     }
     private val openDocuments = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        pendingFilePrompt?.confirm(this, uris); pendingFilePrompt = null
+        pendingFileResult?.invoke(uris); pendingFileResult = null
     }
     private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         pendingPermissionCallback?.invoke(result.values.all { it }); pendingPermissionCallback = null
@@ -90,7 +95,9 @@ class MainActivity : FragmentActivity(), ActivityBridge {
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        container.prompts.filePicker = { req -> launchFilePicker(req) }
+        container.prompts.filePicker = { mimes, multiple, onResult -> launchFilePicker(mimes, multiple, onResult) }
+        container.chromium.activity = this
+        publishShortcuts()
         container.permissions.androidPermissionRequester = { perms, cb -> requestAndroidPermissions(perms, cb) }
         container.downloads.notificationPermissionRequester = { maybeAskNotifications() }
 
@@ -146,6 +153,9 @@ class MainActivity : FragmentActivity(), ActivityBridge {
             }
             Intent.ACTION_WEB_SEARCH -> intent.getStringExtra("query")?.let { openFromOutside(UrlUtils.searchUrl(it, vm.engineDescriptor)) }
             WebNotifications.ACTION_CLICK -> container.notifications.handleClick(intent.getStringExtra(WebNotifications.EXTRA_TAG))
+            ACTION_NEW_TAB -> { vm.screen = Screen.BROWSER; vm.newTab(false) }
+            ACTION_NEW_PRIVATE_TAB -> { vm.screen = Screen.BROWSER; vm.newTab(true) }
+            ACTION_SCAN_QR -> scanQr()
         }
         // Consume so configuration changes don't reopen it.
         setIntent(Intent())
@@ -161,11 +171,13 @@ class MainActivity : FragmentActivity(), ActivityBridge {
 
     override fun onStart() {
         super.onStart()
+        container.tabs.selected?.webView?.onResume()
         if (vm.settings.value.biometricLock && backgroundedAt != 0L && SystemClock.elapsedRealtime() - backgroundedAt > 60_000) lockApp()
     }
 
     override fun onStop() {
         super.onStop()
+        if (!isInPictureInPictureMode) container.tabs.selected?.webView?.onPause()
         backgroundedAt = SystemClock.elapsedRealtime()
         vm.privateUnlocked = false
         lifecycleScope.launch {
@@ -177,6 +189,7 @@ class MainActivity : FragmentActivity(), ActivityBridge {
     override fun onDestroy() {
         super.onDestroy()
         if (com.loxry.browser.ui.browser.LocalBridgeHolder.bridge === this) com.loxry.browser.ui.browser.LocalBridgeHolder.bridge = null
+        if (container.chromium.activity === this) container.chromium.activity = null
         if (isFinishing) {
             container.prompts.filePicker = null
             container.permissions.androidPermissionRequester = null
@@ -213,14 +226,32 @@ class MainActivity : FragmentActivity(), ActivityBridge {
 
     // ------------------------------------------------------------------ helpers
 
-    private fun launchFilePicker(req: PromptRequest.File) {
-        pendingFilePrompt?.dismiss()
-        pendingFilePrompt = req
-        val types = req.prompt.mimeTypes?.filter { it.isNotBlank() }?.toTypedArray()?.takeIf { it.isNotEmpty() } ?: arrayOf("*/*")
+    private fun launchFilePicker(types: Array<String>, multiple: Boolean, onResult: (List<Uri>) -> Unit) {
+        pendingFileResult?.invoke(emptyList())
+        pendingFileResult = onResult
         try {
-            if (req.prompt.type == FilePrompt.Type.MULTIPLE) openDocuments.launch(types) else openDocument.launch(types)
+            if (multiple) openDocuments.launch(types) else openDocument.launch(types)
         } catch (e: ActivityNotFoundException) {
-            req.dismiss(); pendingFilePrompt = null
+            onResult(emptyList()); pendingFileResult = null
+        }
+    }
+
+    private fun publishShortcuts() {
+        fun shortcut(id: String, label: String, action: String) =
+            androidx.core.content.pm.ShortcutInfoCompat.Builder(this, id)
+                .setShortLabel(label)
+                .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+                .setIntent(Intent(this, MainActivity::class.java).setAction(action))
+                .build()
+        runCatching {
+            androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(
+                this,
+                listOf(
+                    shortcut("new_tab", "New tab", ACTION_NEW_TAB),
+                    shortcut("private_tab", "New private tab", ACTION_NEW_PRIVATE_TAB),
+                    shortcut("scan_qr", "Scan QR code", ACTION_SCAN_QR),
+                ),
+            )
         }
     }
 
@@ -326,6 +357,22 @@ class MainActivity : FragmentActivity(), ActivityBridge {
 
     override fun isDefaultBrowser(): Boolean =
         getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_BROWSER) == true
+
+    override fun printPage(tab: com.loxry.browser.engine.Tab) {
+        val name = tab.displayTitle.take(60).ifBlank { "Loxry page" }
+        val wv = tab.webView
+        if (tab.isChromium && wv != null) {
+            // System print dialog; "Save as PDF" is one of its printers.
+            val pm = getSystemService(android.print.PrintManager::class.java)
+            pm.print(name, wv.createPrintDocumentAdapter(name), android.print.PrintAttributes.Builder().build())
+            return
+        }
+        val session = tab.session ?: return
+        container.tabs.emit(UiEvent.Message("Saving PDF…"))
+        session.saveAsPdf().accept({ input ->
+            if (input != null) container.downloads.saveStream(UrlUtils.sanitizeFileName(name) + ".pdf", "application/pdf", input, tab.isPrivate)
+        }, { e -> container.tabs.emit(UiEvent.Message("Couldn't save PDF: ${e?.message}")) })
+    }
 
     override fun openUri(uri: Uri, mime: String) {
         try {

@@ -79,6 +79,40 @@ class DownloadController(
         if (settings().askBeforeDownload || p.dangerous) pending = p else start(p)
     }
 
+    /**
+     * Chromium engine downloads: fetch the URL ourselves with the page's cookies and user agent
+     * (WebView hands us only the URL), then continue through the same confirm/save pipeline.
+     */
+    fun onHttpDownload(url: String, userAgent: String?, disposition: String?, mime: String?, length: Long, isPrivate: Boolean, cookies: String?) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            onMessage?.invoke("This download type isn't supported in the Chromium engine. Try the Gecko engine.")
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 10 * 60_000
+                    userAgent?.let { setRequestProperty("User-Agent", it) }
+                    if (!cookies.isNullOrBlank()) setRequestProperty("Cookie", cookies)
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) error("HTTP $code")
+                val type = (conn.contentType ?: mime ?: "application/octet-stream").substringBefore(';').trim().lowercase()
+                var name = UrlUtils.fileNameFromDisposition(conn.getHeaderField("Content-Disposition") ?: disposition)
+                    ?: android.webkit.URLUtil.guessFileName(url, disposition, type)
+                name = UrlUtils.sanitizeFileName(name)
+                if (!name.contains('.')) MimeTypeMap.getSingleton().getExtensionFromMimeType(type)?.let { name = "$name.$it" }
+                val size = conn.contentLengthLong.takeIf { it > 0 } ?: length
+                PendingDownload(url, conn.inputStream, name, type, size, UrlUtils.isPotentiallyDangerousFile(name), isPrivate)
+            }
+            withContext(Dispatchers.Main) {
+                result.onSuccess { p -> if (settings().askBeforeDownload || p.dangerous) pending = p else start(p) }
+                    .onFailure { onMessage?.invoke("Download failed: ${it.message}") }
+            }
+        }
+    }
+
     fun confirmPending() {
         val p = pending ?: return
         pending = null
@@ -89,6 +123,11 @@ class DownloadController(
         val p = pending ?: return
         pending = null
         runCatching { p.body?.close() }
+    }
+
+    /** Saves an app-produced stream (e.g. a page saved as PDF) straight to Download/Loxry. */
+    fun saveStream(fileName: String, mime: String, input: InputStream, isPrivate: Boolean) {
+        start(PendingDownload("", input, fileName, mime, -1, false, isPrivate))
     }
 
     fun cancel(id: Long) {

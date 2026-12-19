@@ -65,6 +65,7 @@ interface ActivityBridge {
     fun isDefaultBrowser(): Boolean
     fun authenticate(reason: String, onSuccess: () -> Unit)
     fun openUri(uri: android.net.Uri, mime: String)
+    fun printPage(tab: com.loxry.browser.engine.Tab)
 }
 
 val LocalBridge = staticCompositionLocalOf<ActivityBridge?> { null }
@@ -74,7 +75,7 @@ fun LoxryRoot(vm: BrowserViewModel, bridge: ActivityBridge) {
     val settings by vm.settings.collectAsState()
     val privateChrome = vm.tabs.selected?.isPrivate == true && vm.screen == Screen.BROWSER
     LocalBridgeHolder.bridge = bridge
-    LoxryTheme(settings.theme, settings.dynamicColor, privateMode = privateChrome) {
+    LoxryTheme(settings.theme, settings.dynamicColor, privateMode = privateChrome, accentId = settings.accent) {
         CompositionLocalProvider(LocalBridge provides bridge) {
             val snackbar = remember { SnackbarHostState() }
             LaunchedEffect(Unit) {

@@ -70,6 +70,14 @@ import com.loxry.browser.data.HttpsOnly
 import com.loxry.browser.data.SettingsRepository.K
 import com.loxry.browser.data.ThemeMode
 import com.loxry.browser.data.ToolbarPosition
+import com.loxry.browser.data.ToolbarLayout
+import com.loxry.browser.data.WallpaperRotation
+import com.loxry.browser.data.EngineType
+import com.loxry.browser.ui.theme.Accents
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
 import com.loxry.browser.engine.GeckoEngine
 import com.loxry.browser.engine.PermissionController
 import com.loxry.browser.search.SearchEngines
@@ -103,6 +111,7 @@ fun SettingsScreen(vm: BrowserViewModel) {
             item {
                 when (page) {
                     SettingsPage.ROOT -> Root(vm)
+                    SettingsPage.ENGINE -> Engine(vm)
                     SettingsPage.APPEARANCE -> Appearance(vm)
                     SettingsPage.HOMEPAGE -> Homepage(vm)
                     SettingsPage.SEARCH -> Search(vm)
@@ -130,8 +139,10 @@ private fun Root(vm: BrowserViewModel) {
         SettingsGroup { SettingRow("Make Loxry your default browser", "Open links from other apps in Loxry", Icons.Default.Public, onClick = { bridge.requestDefaultBrowser() }) }
     }
     SectionLabel("General")
+    val s by vm.settings.collectAsState()
     SettingsGroup {
-        SettingRow("Appearance", "Theme, toolbar, wallpaper", Icons.Default.Palette, onClick = { go(SettingsPage.APPEARANCE) })
+        SettingRow("Browser engine", "${s.engine.label} — switch between Chromium and Gecko", Icons.Default.Memory, onClick = { go(SettingsPage.ENGINE) })
+        SettingRow("Appearance", "Theme, colors, toolbar, wallpapers", Icons.Default.Palette, onClick = { go(SettingsPage.APPEARANCE) })
         SettingRow("Homepage", "Shortcuts and top sites", Icons.Default.Home, onClick = { go(SettingsPage.HOMEPAGE) })
         SettingRow("Search engines", vm.engineDescriptor.name, Icons.Default.Search, onClick = { go(SettingsPage.SEARCH) })
         SettingRow("Tab management", "Restore, suspension, gestures", Icons.Default.Tab, onClick = { go(SettingsPage.TABS) })
@@ -154,6 +165,44 @@ private fun Root(vm: BrowserViewModel) {
 }
 
 @Composable
+private fun Engine(vm: BrowserViewModel) {
+    val s by vm.settings.collectAsState()
+    var confirm by remember { mutableStateOf<EngineType?>(null) }
+    SectionLabel("Default engine for new tabs")
+    SettingsGroup {
+        listOf(
+            EngineType.CHROMIUM to "Chromium (Blink) — the engine behind Chrome and Brave. Sites look and work exactly like in Chrome. Uses your phone's Android System WebView, updated through Google Play.",
+            EngineType.GECKO to "Gecko — Mozilla's engine (Firefox). Runs real Firefox extensions like uBlock Origin, plus DNS over HTTPS and fingerprinting protection.",
+        ).forEach { (e, desc) ->
+            SettingRow(e.label, desc, onClick = { if (s.engine != e) confirm = e }, trailing = {
+                androidx.compose.material3.RadioButton(selected = s.engine == e, onClick = { if (s.engine != e) confirm = e })
+            })
+        }
+    }
+    SectionLabel("Compare")
+    SettingsGroup {
+        SettingRow("Ad & tracker blocking", "Both: Loxry Shield with EasyList/EasyPrivacy. Gecko adds Firefox's Enhanced Tracking Protection.")
+        SettingRow("Extensions", "Gecko only (Firefox add-ons). Chromium on Android has no extension support.")
+        SettingRow("Private tabs", if (vm.c.chromium.privateProfileSupported) "Both engines keep private storage separate and delete it when private tabs close."
+            else "Your WebView version can't isolate private storage, so private tabs always use Gecko.")
+        SettingRow("DNS over HTTPS & fingerprinting protection", "Gecko only. Chromium uses Android's Private DNS setting.")
+        SettingRow("Dark mode for websites", "Chromium only (Settings › Advanced). On Gecko, use the Dark Reader extension.")
+        SettingRow("App size", "Both engines are built in, so switching needs no download.")
+    }
+    Text("Tip: any tab can be moved to the other engine from the menu (“Use Gecko/Chromium”) if a site misbehaves.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+    confirm?.let { e ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Switch to ${e.label}?") },
+            text = { Text("New tabs will use ${e.label}. Do you also want to move your open tabs? Pages reload in the new engine; back/forward history of those tabs is not carried over.") },
+            confirmButton = { TextButton(onClick = { vm.set(K.engine, e.name); vm.tabs.convertAll(e); confirm = null }) { Text("Move open tabs too") } },
+            dismissButton = { TextButton(onClick = { vm.set(K.engine, e.name); confirm = null }) { Text("New tabs only") } },
+        )
+    }
+}
+
+@Composable
 private fun Appearance(vm: BrowserViewModel) {
     val s by vm.settings.collectAsState()
     val bridge = LocalBridge.current
@@ -164,12 +213,40 @@ private fun Appearance(vm: BrowserViewModel) {
         }
         SwitchRow("Dynamic colors", "Use your wallpaper's accent colors (Android 12+)", s.dynamicColor, enabled = android.os.Build.VERSION.SDK_INT >= 31) { vm.set(K.dynamicColor, it) }
     }
+    SectionLabel("Accent color")
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(Accents) { a ->
+            val selected = s.accent == a.id
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { vm.set(K.accent, a.id) }) {
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(a.dark, a.end)))
+                        .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
+                )
+                Text(a.name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
     SectionLabel("Layout")
     SettingsGroup {
-        ChoiceRow("Address bar position", listOf(ToolbarPosition.BOTTOM to "Bottom", ToolbarPosition.TOP to "Top"), s.toolbarPosition) { vm.set(K.toolbarPosition, it.name) }
+        ChoiceRow("Toolbar style", listOf(ToolbarLayout.BRAVE to "Address bar on top + navigation bar below", ToolbarLayout.COMPACT to "Single floating bar"), s.toolbarLayout) {
+            vm.set(K.toolbarLayout, it.name)
+        }
+        if (s.toolbarLayout == ToolbarLayout.COMPACT) {
+            ChoiceRow("Floating bar position", listOf(ToolbarPosition.BOTTOM to "Bottom", ToolbarPosition.TOP to "Top"), s.toolbarPosition) { vm.set(K.toolbarPosition, it.name) }
+        } else {
+            SwitchRow("Hide bars while scrolling", "More room for pages; scroll up to bring them back", s.hideBarsOnScroll) { vm.set(K.hideBarsOnScroll, it) }
+        }
         SwitchRow("Haptic feedback", "Subtle vibration for gestures and actions", s.haptics) { vm.set(K.haptics, it) }
     }
     SectionLabel("Homepage wallpaper")
+    SettingsGroup {
+        ChoiceRow("Change wallpaper", listOf(WallpaperRotation.EVERY_TAB to "Every new tab", WallpaperRotation.DAILY to "Once a day", WallpaperRotation.FIXED to "Keep the one I pick"), s.wallpaperRotation) {
+            vm.set(K.wallpaperRotation, it.name)
+        }
+        SwitchRow("Photo of the day", "A new photo every day from Bing's image of the day. Loxry contacts bing.com once a day when this is on.", s.dailyPhoto) { vm.set(K.dailyPhoto, it) }
+    }
+    Text("Pick a wallpaper (sets “Keep the one I pick”):", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp))
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(Wallpapers) { w ->
             val selected = s.wallpaper == w.id
@@ -177,8 +254,11 @@ private fun Appearance(vm: BrowserViewModel) {
                 Box(
                     Modifier.size(76.dp, 120.dp).clip(RoundedCornerShape(16.dp))
                         .border(if (selected) 2.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-                        .clickable { vm.set(K.wallpaper, w.id) },
-                ) { WallpaperBackground(w.id) }
+                        .clickable { vm.set(K.wallpaper, w.id); vm.set(K.wallpaperRotation, WallpaperRotation.FIXED.name) },
+                ) {
+                    if (w.id == "none") Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                    WallpaperBackground(w.id, scrim = false)
+                }
                 Text(w.name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
             }
         }
@@ -187,7 +267,7 @@ private fun Appearance(vm: BrowserViewModel) {
                 Box(
                     Modifier.size(76.dp, 120.dp).clip(RoundedCornerShape(16.dp))
                         .border(if (s.wallpaper.startsWith("content")) 2.5.dp else 1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-                        .clickable { bridge?.pickWallpaper() },
+                        .clickable { bridge?.pickWallpaper(); vm.set(K.wallpaperRotation, WallpaperRotation.FIXED.name) },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (s.wallpaper.startsWith("content")) WallpaperBackground(s.wallpaper) else Text("+", style = MaterialTheme.typography.headlineMedium)
@@ -400,6 +480,7 @@ private fun Advanced(vm: BrowserViewModel) {
     Spacer(Modifier.height(8.dp))
     SettingsGroup {
         SwitchRow("JavaScript", "Most modern sites need JavaScript", s.javascript) { vm.set(K.javascript, it) }
+        SwitchRow("Dark mode for websites (Chromium)", "Darkens light websites automatically", s.webDarkMode) { vm.set(K.webDarkMode, it) }
         SwitchRow("Request desktop sites by default", "New tabs load desktop versions of sites", s.desktopModeDefault) { vm.set(K.desktopModeDefault, it) }
         SwitchRow("Picture-in-picture", "Keep fullscreen videos playing in a small window when you leave Loxry", s.pictureInPicture) { vm.set(K.pictureInPicture, it) }
         SwitchRow("Developer mode", "Extension file install and remote debugging (see Extensions)", s.developerMode) { vm.set(K.developerMode, it) }

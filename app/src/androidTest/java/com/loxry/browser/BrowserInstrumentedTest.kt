@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.loxry.browser.data.SettingsRepository.K
 import com.loxry.browser.data.ShieldLevel
+import com.loxry.browser.data.EngineType
 import com.loxry.browser.data.db.LoxryDatabase
 import com.loxry.browser.shield.ShieldManager
 import com.loxry.browser.ui.BrowserViewModel
@@ -85,15 +86,38 @@ class BrowserInstrumentedTest {
     }
 
     @Test
-    fun a_startsAndLoadsRealWebsite() {
+    fun a1_chromiumLoadsRealWebsite() {
         launch().let {
             waitFor("tabs restored") { c.tabs.ready }
-            main { c.tabs.newTab("https://example.com/", private = false) }
-            waitFor("example.com title") { c.tabs.selected?.title?.contains("Example Domain") == true }
-            waitFor("secure connection info") { c.tabs.selected?.security?.secure == true }
-            waitFor("history recorded", 20_000) {
-                runBlocking { c.db.history().search("example.com", 5).isNotEmpty() }
-            }
+            main { c.tabs.newTab("https://example.com/", private = false, engine = EngineType.CHROMIUM) }
+            waitFor("Chromium: example.com title") { c.tabs.selected?.title?.contains("Example Domain") == true }
+            waitFor("Chromium: secure connection info") { c.tabs.selected?.security?.secure == true }
+            assertTrue(main { c.tabs.selected?.webView != null })
+            waitFor("history recorded", 20_000) { runBlocking { c.db.history().search("example.com", 5).isNotEmpty() } }
+        }
+    }
+
+    @Test
+    fun a2_geckoLoadsRealWebsite() {
+        launch().let {
+            waitFor("tabs restored") { c.tabs.ready }
+            main { c.tabs.newTab("https://example.org/", private = false, engine = EngineType.GECKO) }
+            waitFor("Gecko: example.org title") { c.tabs.selected?.title?.contains("Example Domain") == true }
+            waitFor("Gecko: secure connection info") { c.tabs.selected?.security?.secure == true }
+            assertTrue(main { c.tabs.selected?.session != null })
+        }
+    }
+
+    @Test
+    fun a3_switchesTabBetweenEngines() {
+        launch().let {
+            waitFor("ready") { c.tabs.ready }
+            main { c.tabs.newTab("https://example.com/?switch", private = false, engine = EngineType.CHROMIUM) }
+            waitFor("loaded in Chromium") { c.tabs.selected?.title?.contains("Example") == true }
+            main { c.tabs.switchEngine(c.tabs.selected!!, EngineType.GECKO) }
+            waitFor("reloaded in Gecko") { c.tabs.selected?.engine == EngineType.GECKO && c.tabs.selected?.title?.contains("Example") == true }
+            main { c.tabs.switchEngine(c.tabs.selected!!, EngineType.CHROMIUM) }
+            waitFor("back in Chromium") { c.tabs.selected?.engine == EngineType.CHROMIUM && c.tabs.selected?.title?.contains("Example") == true }
         }
     }
 
@@ -111,7 +135,7 @@ class BrowserInstrumentedTest {
     }
 
     @Test
-    fun c_shieldEngineBlocksRequests() {
+    fun c1_shieldBlocksInGecko() {
         runBlocking {
             c.settingsRepo.set(K.shieldEnabled, true)
             c.settingsRepo.set(K.customFilterRules, "||example.org^")
@@ -121,13 +145,30 @@ class BrowserInstrumentedTest {
             waitFor("filter engine connected", 90_000) { c.shield.engineConnected }
             waitFor("custom rules compiled", 90_000) { c.shield.lists.any { it.id == "custom" && it.rules > 0 } }
             runBlocking { c.shield.resetStats() }
-            val page = "data:text/html,<html><body><h1>Shield test</h1><img src='https://example.org/loxry-shield-test.png'></body></html>"
             main {
-                val tab = c.tabs.newTab(null, private = false)
+                val tab = c.tabs.newTab(null, private = false, engine = EngineType.GECKO)
                 tab.showHome = false
-                c.tabs.ensureSession(tab).load(GeckoSession.Loader().uri(page).flags(GeckoSession.LOAD_FLAGS_FORCE_ALLOW_DATA_URI))
+                c.tabs.ensureSession(tab).load(GeckoSession.Loader().uri(SHIELD_PAGE).flags(GeckoSession.LOAD_FLAGS_FORCE_ALLOW_DATA_URI))
             }
-            waitFor("blocked request counted", 30_000) {
+            waitFor("Gecko: blocked request counted", 30_000) {
+                runBlocking { c.shield.flush() }
+                runBlocking { c.shield.totals.first().any { it.category == ShieldManager.CAT_CUSTOM && it.total > 0 } }
+            }
+        }
+    }
+
+    @Test
+    fun c2_shieldBlocksInChromium() {
+        runBlocking {
+            c.settingsRepo.set(K.shieldEnabled, true)
+            c.settingsRepo.set(K.customFilterRules, "||example.org^")
+        }
+        launch().let {
+            waitFor("ready") { c.tabs.ready }
+            waitFor("native custom rules compiled", 90_000) { c.shield.nativeLists.any { it.id == "custom" && it.rules > 0 } }
+            runBlocking { c.shield.resetStats() }
+            main { c.tabs.newTab(SHIELD_PAGE, private = false, engine = EngineType.CHROMIUM) }
+            waitFor("Chromium: blocked request counted", 30_000) {
                 runBlocking { c.shield.flush() }
                 runBlocking { c.shield.totals.first().any { it.category == ShieldManager.CAT_CUSTOM && it.total > 0 } }
             }
@@ -139,14 +180,15 @@ class BrowserInstrumentedTest {
     fun d_tabsArePersistedForRestore() {
         launch().let {
             waitFor("ready") { c.tabs.ready }
-            main { c.tabs.newTab("https://example.com/?restore-test", private = false) }
-            waitFor("loaded") { c.tabs.selected?.title?.contains("Example") == true }
-            waitFor("session state captured") {
-                c.tabs.tabs.any { it.url.contains("restore-test") && !it.sessionState.isNullOrBlank() }
-            }
+            main { c.tabs.newTab("https://example.com/?restore-gecko", private = false, engine = EngineType.GECKO) }
+            waitFor("gecko loaded") { c.tabs.selected?.title?.contains("Example") == true }
+            waitFor("session state captured") { c.tabs.tabs.any { it.url.contains("restore-gecko") && !it.sessionState.isNullOrBlank() } }
+            main { c.tabs.newTab("https://example.com/?restore-chromium", private = false, engine = EngineType.CHROMIUM) }
+            waitFor("chromium loaded") { c.tabs.selected?.title?.contains("Example") == true }
             runBlocking { c.tabs.persistNow() }
             val saved = runBlocking { c.db.tabs().all() }
-            assertTrue(saved.any { it.url.contains("restore-test") && !it.sessionState.isNullOrBlank() })
+            assertTrue(saved.any { it.url.contains("restore-gecko") && !it.sessionState.isNullOrBlank() && it.engine == "GECKO" })
+            assertTrue(saved.any { it.url.contains("restore-chromium") && it.engine == "CHROMIUM" })
         }
     }
 
@@ -155,6 +197,7 @@ class BrowserInstrumentedTest {
         runBlocking {
             c.settingsRepo.set(K.shieldLevel, ShieldLevel.STANDARD.name)
             c.settingsRepo.set(K.customFilterRules, "")
+            c.settingsRepo.set(K.engine, EngineType.CHROMIUM.name)
         }
         launch().let { activity ->
             waitFor("ready") { c.tabs.ready }
@@ -165,28 +208,36 @@ class BrowserInstrumentedTest {
                 c.tabs.selected?.let { c.tabs.goHome(it) }
                 vm.screen = Screen.BROWSER
             }
+            Thread.sleep(1500)
             screenshot("01-homepage")
             main { c.tabs.newTab("https://en.wikipedia.org/wiki/Web_browser", private = false) }
             waitFor("wikipedia") { c.tabs.selected?.title?.contains("Wikipedia") == true && c.tabs.selected?.loading == false }
             screenshot("02-website")
-            main { c.tabs.newTab("https://www.mozilla.org/", private = false) }
+            main { vm.showShields = true }
+            screenshot("03-shields")
+            main { vm.showShields = false; c.tabs.newTab("https://www.mozilla.org/", private = false, engine = EngineType.GECKO) }
             waitFor("mozilla") { c.tabs.selected?.loading == false && c.tabs.selected?.title?.isNotBlank() == true }
             Thread.sleep(2500)
             main { vm.showMenu = true }
-            screenshot("03-menu")
+            screenshot("04-menu")
             main { vm.showMenu = false; vm.openTabs() }
-            screenshot("04-tabs")
+            screenshot("05-tabs")
             main { vm.screen = Screen.SHIELD }
-            screenshot("05-shield")
-            main { vm.screen = Screen.EXTENSIONS }
-            screenshot("06-extensions")
-            main { vm.settingsPage = SettingsPage.ROOT; vm.screen = Screen.SETTINGS }
-            screenshot("07-settings")
-            main { vm.settingsPage = SettingsPage.PRIVACY }
-            screenshot("08-privacy")
-            main { vm.screen = Screen.BROWSER; vm.newTab(true); vm.editing = false }
-            screenshot("09-private")
+            screenshot("06-shield")
+            main { vm.settingsPage = SettingsPage.ENGINE; vm.screen = Screen.SETTINGS }
+            screenshot("07-engine")
+            main { vm.settingsPage = SettingsPage.APPEARANCE }
+            screenshot("08-appearance")
+            main { vm.screen = Screen.BROWSER; vm.newTab(false); vm.editing = false }
+            Thread.sleep(1000)
+            screenshot("09-new-tab")
+            main { vm.newTab(true); vm.editing = false }
+            screenshot("10-private")
             main { c.tabs.closeAll(private = true) }
         }
+    }
+
+    companion object {
+        private const val SHIELD_PAGE = "data:text/html,<html><body><h1>Shield test</h1><img src='https://example.org/loxry-shield-test.png'></body></html>"
     }
 }

@@ -11,10 +11,14 @@ object ErrorPages {
 
     fun create(uri: String?, error: WebRequestError): String {
         val (title, body) = describe(error)
-        val safeUri = escape(uri ?: "")
         val retry = error.category != WebRequestError.ERROR_CATEGORY_SECURITY &&
             error.category != WebRequestError.ERROR_CATEGORY_SAFEBROWSING
-        val html = """
+        val html = html(title, body, uri ?: "", "Error ${error.code} · category ${error.category}", retry)
+        return "data:text/html;base64," + Base64.encodeToString(html.toByteArray(), Base64.NO_WRAP)
+    }
+
+    /** Shared page markup for both engines. */
+    fun html(title: String, body: String, uri: String, code: String, retry: Boolean): String = """
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(title)}</title>
 <style>
@@ -30,12 +34,10 @@ button{background:var(--acc);color:#fff;border:0;border-radius:999px;padding:12p
 </style></head><body><main>
 <div class="badge">${if (retry) "&#8635;" else "&#9888;"}</div>
 <h1>${escape(title)}</h1><p>${escape(body)}</p>
-<code>$safeUri<br>Error ${error.code} · category ${error.category}</code>
-${if (retry) "<button onclick=\"location.reload()\">Try again</button>" else ""}
+<code>${escape(uri)}<br>${escape(code)}</code>
+${if (retry) "<button data-u=\"${escape(uri)}\" onclick=\"location.replace(this.dataset.u)\">Try again</button>" else ""}
 </main></body></html>
-        """.trimIndent()
-        return "data:text/html;base64," + Base64.encodeToString(html.toByteArray(), Base64.NO_WRAP)
-    }
+    """.trimIndent()
 
     private fun describe(e: WebRequestError): Pair<String, String> = when (e.code) {
         WebRequestError.ERROR_SECURITY_BAD_CERT, WebRequestError.ERROR_SECURITY_SSL ->

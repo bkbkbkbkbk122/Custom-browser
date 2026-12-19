@@ -22,14 +22,25 @@ enum class CookiePolicy { CROSS_SITE_ISOLATED, BLOCK_THIRD_PARTY, BLOCK_ALL, ALL
 enum class HttpsOnly { OFF, PRIVATE_ONLY, ALWAYS }
 enum class DohMode { OFF, INCREASED, MAX }
 enum class AutoplayPolicy { BLOCK_AUDIBLE, BLOCK_ALL, ALLOW_ALL }
+enum class EngineType(val label: String) { CHROMIUM("Chromium"), GECKO("Gecko") }
+enum class WallpaperRotation { EVERY_TAB, DAILY, FIXED }
+enum class ToolbarLayout { BRAVE, COMPACT }
 
 data class BrowserSettings(
     val onboardingDone: Boolean = false,
+    // Engine
+    val engine: EngineType = EngineType.CHROMIUM,
+    val webDarkMode: Boolean = false,
     // Appearance
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val toolbarPosition: ToolbarPosition = ToolbarPosition.BOTTOM,
     val wallpaper: String = "aurora",
+    val wallpaperRotation: WallpaperRotation = WallpaperRotation.EVERY_TAB,
+    val dailyPhoto: Boolean = false,
+    val accent: String = "violet",
+    val toolbarLayout: ToolbarLayout = ToolbarLayout.BRAVE,
+    val hideBarsOnScroll: Boolean = true,
     val haptics: Boolean = true,
     // Homepage
     val showTopSites: Boolean = true,
@@ -89,6 +100,13 @@ data class BrowserSettings(
 class SettingsRepository(private val context: Context) {
     object K {
         val onboardingDone = booleanPreferencesKey("onboarding_done")
+        val engine = stringPreferencesKey("engine")
+        val webDarkMode = booleanPreferencesKey("web_dark_mode")
+        val wallpaperRotation = stringPreferencesKey("wallpaper_rotation")
+        val dailyPhoto = booleanPreferencesKey("daily_photo")
+        val accent = stringPreferencesKey("accent")
+        val toolbarLayout = stringPreferencesKey("toolbar_layout")
+        val hideBarsOnScroll = booleanPreferencesKey("hide_bars_on_scroll")
         val theme = stringPreferencesKey("theme")
         val dynamicColor = booleanPreferencesKey("dynamic_color")
         val toolbarPosition = stringPreferencesKey("toolbar_position")
@@ -158,6 +176,13 @@ class SettingsRepository(private val context: Context) {
         val d = BrowserSettings()
         return BrowserSettings(
             onboardingDone = this[K.onboardingDone] ?: d.onboardingDone,
+            engine = enum(K.engine, d.engine),
+            webDarkMode = this[K.webDarkMode] ?: d.webDarkMode,
+            wallpaperRotation = enum(K.wallpaperRotation, d.wallpaperRotation),
+            dailyPhoto = this[K.dailyPhoto] ?: d.dailyPhoto,
+            accent = this[K.accent] ?: d.accent,
+            toolbarLayout = enum(K.toolbarLayout, d.toolbarLayout),
+            hideBarsOnScroll = this[K.hideBarsOnScroll] ?: d.hideBarsOnScroll,
             theme = enum(K.theme, d.theme),
             dynamicColor = this[K.dynamicColor] ?: d.dynamicColor,
             toolbarPosition = enum(K.toolbarPosition, d.toolbarPosition),

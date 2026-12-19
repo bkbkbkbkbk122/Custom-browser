@@ -72,6 +72,16 @@ fun ExtensionsScreen(vm: BrowserViewModel) {
     }) {
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
             if (ext.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (s.engine == com.loxry.browser.data.EngineType.CHROMIUM) item {
+                Spacer(Modifier.height(8.dp))
+                SettingsGroup {
+                    SettingRow(
+                        "Extensions run in Gecko tabs",
+                        "Your default engine is Chromium, which has no extension support on Android. Use “Use Gecko” in the menu for a tab, or make Gecko the default.",
+                        onClick = { vm.settingsPage = com.loxry.browser.ui.SettingsPage.ENGINE; vm.screen = Screen.SETTINGS },
+                    )
+                }
+            }
             item { SectionLabel("Installed") }
             if (ext.extensions.isEmpty()) item {
                 SettingsGroup { SettingRow("No extensions yet", "Install Firefox add-ons that support Android from the list below or from addons.mozilla.org.") }

@@ -1,5 +1,6 @@
 package com.loxry.browser.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -59,6 +60,7 @@ data class SavedTab(
     val selected: Boolean,
     val groupName: String?,
     val lastActive: Long,
+    @ColumnInfo(defaultValue = "'GECKO'") val engine: String = "GECKO",
 )
 
 @Entity(tableName = "closed_tabs")

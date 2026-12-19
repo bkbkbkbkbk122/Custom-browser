@@ -141,23 +141,18 @@ fun ShieldScreen(vm: BrowserViewModel) {
             item {
                 SettingsGroup {
                     SettingRow(
-                        if (shield.engineConnected) "Filter engine active" else "Filter engine starting…",
-                        "${"%,d".format(shield.engineRules)} network rules · ${"%,d".format(shield.cosmeticRules)} element rules",
+                        "Chromium engine",
+                        "${"%,d".format(shield.nativeRules)} network rules · ${"%,d".format(shield.nativeCosmeticRules)} element rules" + if (shield.nativeUpdating) " · updating…" else "",
                         trailing = {
-                            IconButton(onClick = { shield.updateListsNow() }, enabled = shield.engineConnected && !shield.updating) { Icon(Icons.Default.Refresh, "Update lists now") }
+                            IconButton(onClick = { shield.updateListsNow() }, enabled = !shield.nativeUpdating) { Icon(Icons.Default.Refresh, "Update lists now") }
                         },
                     )
-                    if (shield.updating) SettingRow("Updating lists…")
-                    shield.lists.forEach { l ->
-                        SettingRow(
-                            l.title,
-                            buildString {
-                                append("%,d rules".format(l.rules))
-                                if (l.updated > 0) append(" · updated " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(l.updated)))
-                                l.error?.let { append(" · $it") }
-                            },
-                        )
-                    }
+                    shield.nativeLists.forEach { l -> ListRow(l) }
+                    SettingRow(
+                        if (shield.engineConnected) "Gecko engine" else "Gecko engine (starting…)",
+                        "${"%,d".format(shield.engineRules)} network rules · ${"%,d".format(shield.cosmeticRules)} element rules" + if (shield.updating) " · updating…" else "",
+                    )
+                    shield.lists.forEach { l -> ListRow(l) }
                     SettingRow("Extra filter lists", "Add list URLs in EasyList format (one per line)", onClick = { editLists = true })
                     SettingRow("Custom rules", if (s.customFilterRules.isBlank()) "Write your own rules, e.g. ||example.com^ or example.com##.banner" else "${s.customFilterRules.lines().count { it.isNotBlank() }} rules", onClick = { editRules = true })
                     SettingRow("Lists update automatically every 4 days while Loxry runs.")
@@ -194,6 +189,18 @@ fun ShieldScreen(vm: BrowserViewModel) {
         title = { Text("Reset statistics?") },
         confirmButton = { TextButton(onClick = { scope.launch { shield.resetStats() }; confirmReset = false }) { Text("Reset") } },
         dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun ListRow(l: com.loxry.browser.shield.FilterListStatus) {
+    SettingRow(
+        "   " + l.title,
+        buildString {
+            append("%,d rules".format(l.rules))
+            if (l.updated > 0) append(" · updated " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(l.updated)))
+            l.error?.let { append(" · $it") }
+        },
     )
 }
 

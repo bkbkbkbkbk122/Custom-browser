@@ -10,14 +10,14 @@ import org.mozilla.geckoview.GeckoSession.PromptDelegate
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse
 
 /** A web page prompt waiting for the user. Each one completes its GeckoResult exactly once. */
-sealed class PromptRequest(val tab: Tab?, private val result: GeckoResult<PromptResponse>) {
+sealed class PromptRequest(val tab: Tab?, private val result: GeckoResult<PromptResponse>?) {
     var done = false
-        private set
+        protected set
 
     fun respond(response: PromptResponse) {
         if (done) return
         done = true
-        result.complete(response)
+        result?.complete(response)
     }
 
     abstract fun dismiss()
@@ -46,6 +46,29 @@ sealed class PromptRequest(val tab: Tab?, private val result: GeckoResult<Prompt
     class Confirm(tab: Tab?, val title: String, val message: String, val accept: () -> PromptResponse, val deny: () -> PromptResponse, r: GeckoResult<PromptResponse>) : PromptRequest(tab, r) {
         override fun dismiss() = respond(deny())
     }
+    /** JavaScript dialogs from the Chromium engine (alert/confirm/prompt/beforeunload). */
+    class Js(
+        tab: Tab?,
+        val kind: Kind,
+        val message: String,
+        val defaultValue: String?,
+        private val jsResult: android.webkit.JsResult,
+    ) : PromptRequest(tab, null) {
+        enum class Kind { ALERT, CONFIRM, PROMPT, BEFORE_UNLOAD }
+
+        fun confirm(value: String? = null) {
+            if (done) return
+            done = true
+            if (jsResult is android.webkit.JsPromptResult && kind == Kind.PROMPT) jsResult.confirm(value ?: "") else jsResult.confirm()
+        }
+
+        override fun dismiss() {
+            if (done) return
+            done = true
+            jsResult.cancel()
+        }
+    }
+
     class File(tab: Tab?, val prompt: PromptDelegate.FilePrompt, r: GeckoResult<PromptResponse>) : PromptRequest(tab, r) {
         override fun dismiss() = respond(prompt.dismiss())
         fun confirm(context: Context, uris: List<Uri>) {
@@ -56,12 +79,16 @@ sealed class PromptRequest(val tab: Tab?, private val result: GeckoResult<Prompt
     }
 }
 
-class PromptController {
+class PromptController(private val appContext: Context) {
     /** Visible queue; the UI shows the first entry. */
     val queue = mutableStateListOf<PromptRequest>()
 
-    /** Set by the Activity: launches the system document picker for a file prompt. */
-    var filePicker: ((PromptRequest.File) -> Unit)? = null
+    /** Set by the Activity: opens the system document picker and reports the chosen files (empty = cancelled). */
+    var filePicker: ((mimeTypes: Array<String>, multiple: Boolean, onResult: (List<Uri>) -> Unit) -> Unit)? = null
+
+    fun enqueue(p: PromptRequest) {
+        queue.add(p)
+    }
 
     fun remove(p: PromptRequest) {
         queue.remove(p)
@@ -123,7 +150,9 @@ class PromptController {
             val r = GeckoResult<PromptResponse>()
             val request = PromptRequest.File(tab, prompt, r)
             val picker = filePicker
-            if (picker == null) request.dismiss() else picker(request)
+            val mimes = prompt.mimeTypes?.filter { it.isNotBlank() }?.toTypedArray()?.takeIf { it.isNotEmpty() } ?: arrayOf("*/*")
+            if (picker == null) request.dismiss()
+            else picker(mimes, prompt.type == PromptDelegate.FilePrompt.Type.MULTIPLE) { uris -> request.confirm(appContext, uris) }
             return r
         }
 

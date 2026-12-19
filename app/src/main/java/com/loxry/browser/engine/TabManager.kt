@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import com.loxry.browser.data.BrowserSettings
+import com.loxry.browser.data.EngineType
 import com.loxry.browser.data.db.ClosedTab
 import com.loxry.browser.data.db.LoxryDatabase
 import com.loxry.browser.data.db.SavedTab
@@ -53,7 +54,7 @@ sealed interface UiEvent {
     data class OpenExternal(val uri: String) : UiEvent
 }
 
-data class ContextMenuRequest(val tab: Tab, val element: ContentDelegate.ContextElement)
+data class ContextMenuRequest(val tab: Tab, val linkUri: String?, val srcUri: String?, val title: String?)
 
 class TabManager(
     private val context: Context,
@@ -65,6 +66,7 @@ class TabManager(
     private val prompts: PromptController,
     private val permissions: PermissionController,
     private val extensions: ExtensionManager,
+    private val chromium: ChromiumEngine,
     private val scope: CoroutineScope,
 ) {
     val tabs = mutableStateListOf<Tab>()
@@ -79,6 +81,15 @@ class TabManager(
     var mediaFullscreen by mutableStateOf(false)
         private set
     var contextMenu by mutableStateOf<ContextMenuRequest?>(null)
+
+    /** Chromium fullscreen video view (WebChromeClient.onShowCustomView). */
+    var customView by mutableStateOf<android.view.View?>(null)
+        private set
+    private var customViewHidden: (() -> Unit)? = null
+
+    /** Hide the toolbars while scrolling down a page (setting). */
+    var barsHidden by mutableStateOf(false)
+        private set
 
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 16)
     val events: SharedFlow<UiEvent> = _events
@@ -104,18 +115,19 @@ class TabManager(
         shield.onCoreReady = { core -> tabs.forEach { t -> t.session?.let { attachCore(t, it, core) } } }
         extensions.onExtensionsChanged = { tabs.forEach { t -> t.session?.let { attachExtensions(t, it) } } }
         extensions.newTabFromExtension = { url, active ->
-            val t = newTab(url = null, private = false, select = active, open = false)
+            val t = newTab(url = null, private = false, select = active, open = false, engine = EngineType.GECKO)
             if (url != null) t.url = url
             t.session
         }
-        extensions.openUrlInNewTab = { url -> newTab(url, private = false) }
+        extensions.openUrlInNewTab = { url -> newTab(url, private = false, engine = EngineType.GECKO) }
+        chromium.tabs = this
         // Background tab suspension: discard idle background sessions, keeping their state for restore.
         scope.launch {
             while (true) {
                 delay(60_000)
                 if (settings().suspendBackgroundTabs) {
                     val cutoff = System.currentTimeMillis() - SUSPEND_AFTER_MS
-                    tabs.filter { it.id != selectedId && it.session != null && it.lastActive < cutoff }.forEach { discard(it) }
+                    tabs.filter { it.id != selectedId && it.isLive && it.lastActive < cutoff }.forEach { discard(it) }
                 }
             }
         }
@@ -131,7 +143,8 @@ class TabManager(
         val saved = withContext(Dispatchers.IO) { db.tabs().all() }
         if (settings().restoreTabs && saved.isNotEmpty()) {
             saved.forEach { s ->
-                val tab = Tab(s.id, false, s.url, s.title, s.sessionState, s.groupName)
+                val engine = runCatching { EngineType.valueOf(s.engine) }.getOrDefault(EngineType.GECKO)
+                val tab = Tab(s.id, false, engine, s.url, s.title, s.sessionState, s.groupName)
                 tab.lastActive = s.lastActive
                 tab.desktopMode = siteDesktopFor(s.url)
                 tabs.add(tab)
@@ -146,17 +159,34 @@ class TabManager(
         ready = true
     }
 
+    /** Engine for new tabs: the user's choice, except private Chromium tabs need WebView profile support. */
+    fun defaultEngine(private: Boolean): EngineType {
+        val e = settings().engine
+        return if (e == EngineType.CHROMIUM && private && !chromium.privateProfileSupported) EngineType.GECKO else e
+    }
+
     fun newTab(
         url: String?,
         private: Boolean,
         select: Boolean = true,
         parent: Tab? = null,
         open: Boolean = true,
+        engine: EngineType = parent?.engine?.takeIf { !(it == EngineType.CHROMIUM && private && !chromium.privateProfileSupported) } ?: defaultEngine(private),
     ): Tab {
-        val tab = Tab(UUID.randomUUID().toString(), private, url.orEmpty(), "", null, parent?.groupName, parent?.id)
+        val tab = Tab(UUID.randomUUID().toString(), private, engine, url.orEmpty(), "", null, parent?.groupName, parent?.id)
         tab.desktopMode = if (url != null) siteDesktopFor(url) else settings().desktopModeDefault
         val index = if (parent != null) tabs.indexOf(parent) + 1 else tabs.size
         tabs.add(index.coerceIn(0, tabs.size), tab)
+        if (tab.isChromium) {
+            chromium.create(tab)
+            if (!url.isNullOrBlank()) {
+                tab.showHome = false
+                chromium.load(tab, url)
+            }
+            if (select) select(tab)
+            schedulePersist()
+            return tab
+        }
         val session = createSession(tab)
         tab.session = session
         if (open) {
@@ -191,7 +221,17 @@ class TabManager(
         }
     }
 
-    /** Makes sure the tab has a live session (restoring discarded or restored tabs lazily). */
+    /** Makes sure the tab has a live engine instance (restoring discarded or restored tabs lazily). */
+    fun ensureLive(tab: Tab) {
+        if (!tab.isChromium) {
+            ensureSession(tab); return
+        }
+        if (tab.webView != null) return
+        chromium.create(tab)
+        if (tab.url.isNotBlank()) chromium.load(tab, tab.url)
+    }
+
+    /** Gecko tabs: makes sure the tab has an open GeckoSession. */
     fun ensureSession(tab: Tab): GeckoSession {
         tab.session?.let { return it }
         val session = createSession(tab)
@@ -218,14 +258,21 @@ class TabManager(
                 it.setActive(false)
                 runtime.webExtensionController.setTabActive(it, false)
             }
+            previous.webView?.onPause()
         }
         selectedId = tab.id
         tab.lastActive = System.currentTimeMillis()
-        // A session handed to GeckoView (onNewSession/onNewTab) is opened by the engine itself.
-        val session = tab.session ?: ensureSession(tab)
-        if (session.isOpen) {
-            session.setActive(true)
-            runtime.webExtensionController.setTabActive(session, true)
+        barsHidden = false
+        if (tab.isChromium) {
+            ensureLive(tab)
+            tab.webView?.onResume()
+        } else {
+            // A session handed to GeckoView (onNewSession/onNewTab) is opened by the engine itself.
+            val session = tab.session ?: ensureSession(tab)
+            if (session.isOpen) {
+                session.setActive(true)
+                runtime.webExtensionController.setTabActive(session, true)
+            }
         }
         fullscreen = false
         schedulePersist()
@@ -235,7 +282,7 @@ class TabManager(
         val index = tabs.indexOf(tab)
         if (index < 0) return
         if (remember && !tab.isPrivate && tab.url.isNotBlank()) {
-            val closed = ClosedTab(url = tab.url, title = tab.displayTitle, sessionState = tab.sessionState, closedAt = System.currentTimeMillis())
+            val closed = ClosedTab(url = tab.url, title = tab.displayTitle, sessionState = if (tab.isChromium) "chromium:" else tab.sessionState, closedAt = System.currentTimeMillis())
             scope.launch(Dispatchers.IO) {
                 db.tabs().insertClosed(closed)
                 db.tabs().trimClosed()
@@ -243,9 +290,11 @@ class TabManager(
         }
         prompts.dismissAllFor(tab)
         permissions.dismissAllFor(tab)
+        if (customView != null && selectedId == tab.id) hideCustomView()
         tab.session?.close()
         tab.session = null
         tabs.removeAt(index)
+        chromium.destroy(tab)
         File(thumbDir, "${tab.id}.jpg").delete()
         if (selectedId == tab.id) {
             val sameMode = tabs.filter { it.isPrivate == tab.isPrivate }
@@ -265,7 +314,9 @@ class TabManager(
     }
 
     fun reopen(closed: ClosedTab) {
-        val tab = Tab(UUID.randomUUID().toString(), false, closed.url, closed.title, closed.sessionState, null)
+        val engine = if (closed.sessionState?.startsWith("chromium:") == true) EngineType.CHROMIUM else defaultEngine(false)
+        val state = closed.sessionState?.takeUnless { it.startsWith("chromium:") }
+        val tab = Tab(UUID.randomUUID().toString(), false, engine, closed.url, closed.title, if (engine == EngineType.GECKO) state else null, null)
         tabs.add(tab)
         select(tab)
         scope.launch(Dispatchers.IO) { db.tabs().deleteClosed(closed.id) }
@@ -277,7 +328,108 @@ class TabManager(
         tab.url = url
         val wantDesktop = siteDesktopFor(url)
         if (wantDesktop != tab.desktopMode) applyDesktopMode(tab, wantDesktop, reload = false)
-        ensureSession(tab).loadUri(url)
+        if (tab.isChromium) {
+            ensureLive(tab)
+            chromium.load(tab, url)
+        } else ensureSession(tab).loadUri(url)
+    }
+
+    // ---------------------------------------------------------------- engine-neutral navigation
+
+    fun goBack(tab: Tab) { tab.session?.goBack(); tab.webView?.goBack() }
+    fun goForward(tab: Tab) { tab.session?.goForward(); tab.webView?.goForward() }
+    fun reload(tab: Tab) { tab.session?.reload(); tab.webView?.reload() }
+    fun stop(tab: Tab) { tab.session?.stop(); tab.webView?.stopLoading() }
+
+    fun find(tab: Tab, text: String, backwards: Boolean, newSearch: Boolean) {
+        if (tab.isChromium) {
+            val wv = tab.webView ?: return
+            if (text.isEmpty()) { wv.clearMatches(); tab.findCurrent = 0; tab.findTotal = 0; return }
+            if (newSearch) wv.findAllAsync(text) else wv.findNext(!backwards)
+            return
+        }
+        val finder = tab.session?.finder ?: return
+        if (text.isEmpty()) { finder.clear(); tab.findCurrent = 0; tab.findTotal = 0; return }
+        finder.setDisplayFlags(GeckoSession.FINDER_DISPLAY_HIGHLIGHT_ALL)
+        finder.find(text, if (backwards) GeckoSession.FINDER_FIND_BACKWARDS else 0).accept({ r ->
+            if (r != null) { tab.findCurrent = r.current; tab.findTotal = r.total }
+        }, { })
+    }
+
+    fun clearFind(tab: Tab) {
+        tab.session?.finder?.clear()
+        tab.webView?.clearMatches()
+        tab.findCurrent = 0; tab.findTotal = 0
+    }
+
+    /** Re-opens the tab's page in the other engine (keeps position in the tab strip). */
+    fun switchEngine(tab: Tab, engine: EngineType): Tab {
+        if (tab.engine == engine) return tab
+        if (engine == EngineType.CHROMIUM && tab.isPrivate && !chromium.privateProfileSupported) {
+            emit(UiEvent.Message("Private Chromium tabs need a newer Android System WebView")); return tab
+        }
+        val index = tabs.indexOf(tab)
+        val wasSelected = tab.id == selectedId
+        val replacement = Tab(UUID.randomUUID().toString(), tab.isPrivate, engine, tab.url, tab.title, null, tab.groupName, tab.parentId)
+        replacement.desktopMode = tab.desktopMode
+        replacement.thumbnail = tab.thumbnail
+        replacement.showHome = tab.showHome
+        tabs.add(index + 1, replacement)
+        if (wasSelected) select(replacement)
+        close(tab, remember = false)
+        schedulePersist()
+        return replacement
+    }
+
+    /** Moves every open tab to [engine] (used when the default engine changes). */
+    fun convertAll(engine: EngineType) {
+        tabs.filter { it.engine != engine }.toList().forEach { switchEngine(it, engine) }
+    }
+
+    fun onSettingsChanged(s: BrowserSettings) {
+        tabs.forEach { t -> t.webView?.let { chromium.applySettings(it, t, s) } }
+        if (!s.hideBarsOnScroll) barsHidden = false
+    }
+
+    fun onPageScrolled(tab: Tab, dy: Int, y: Int) {
+        if (tab.id != selectedId || !settings().hideBarsOnScroll) return
+        if (y < 40 || dy < -14) barsHidden = false
+        else if (dy > 14 && y > 160) barsHidden = true
+    }
+
+    fun showBars() { barsHidden = false }
+
+    fun showCustomView(tab: Tab, view: android.view.View, onHidden: () -> Unit) {
+        if (tab.id != selectedId) { onHidden(); return }
+        customViewHidden?.invoke()
+        customView = view
+        customViewHidden = onHidden
+        fullscreen = true
+        mediaFullscreen = true
+    }
+
+    fun hideCustomView() {
+        val cb = customViewHidden
+        customViewHidden = null
+        customView = null
+        fullscreen = false
+        mediaFullscreen = false
+        cb?.invoke()
+    }
+
+    fun exitFullscreen(tab: Tab) {
+        if (customView != null) hideCustomView() else tab.session?.exitFullScreen()
+    }
+
+    fun recoverChromium(tab: Tab, message: String?) {
+        chromium.destroy(tab)
+        if (tab.id == selectedId) {
+            ensureLive(tab)
+            val id = tab.id
+            selectedId = null
+            selectedId = id
+        }
+        message?.let { emit(UiEvent.Message(it)) }
     }
 
     fun goHome(tab: Tab) {
@@ -298,6 +450,11 @@ class TabManager(
 
     private fun applyDesktopMode(tab: Tab, enabled: Boolean, reload: Boolean) {
         tab.desktopMode = enabled
+        tab.webView?.let { wv ->
+            wv.settings.userAgentString = if (enabled) chromium.desktopUa else chromium.mobileUa
+            if (reload) wv.reload()
+            return
+        }
         tab.session?.settings?.let {
             it.setUserAgentMode(if (enabled) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE)
             it.setViewportMode(if (enabled) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
@@ -315,6 +472,11 @@ class TabManager(
 
     fun discard(tab: Tab) {
         if (tab.id == selectedId) return
+        if (tab.isChromium) {
+            if (tab.webView == null || tab.isPrivate) return
+            chromium.destroy(tab)
+            return
+        }
         val s = tab.session ?: return
         s.close()
         tab.session = null
@@ -326,6 +488,9 @@ class TabManager(
     }
 
     fun toggleReader(tab: Tab, dark: Boolean) {
+        if (tab.isChromium) {
+            chromium.toggleReader(tab, dark); return
+        }
         val port = tab.contentPort ?: return
         port.postMessage(JSONObject().put("type", "reader").put("on", !tab.readerActive).put("dark", dark))
     }
@@ -362,7 +527,7 @@ class TabManager(
 
     suspend fun persistNow() {
         val list = tabs.filter { !it.isPrivate }.mapIndexed { i, t ->
-            SavedTab(t.id, t.url, t.title, t.sessionState, i, t.id == selectedId, t.groupName, t.lastActive)
+            SavedTab(t.id, t.url, t.title, if (t.isChromium) null else t.sessionState, i, t.id == selectedId, t.groupName, t.lastActive, t.engine.name)
         }
         withContext(Dispatchers.IO) { db.tabs().replaceAll(list) }
     }
@@ -407,7 +572,9 @@ class TabManager(
         }
         session.scrollDelegate = object : GeckoSession.ScrollDelegate {
             override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
+                val dy = scrollY - tab.scrollY
                 tab.scrollY = scrollY
+                onPageScrolled(tab, dy, scrollY)
             }
         }
         return session
@@ -469,6 +636,7 @@ class TabManager(
             }
             if (u.isNotBlank() && u != "about:blank") {
                 tab.url = u
+                tab.pageUrl = u
                 tab.showHome = false
             }
             tab.permissions = perms.toList()
@@ -498,7 +666,7 @@ class TabManager(
         }
 
         override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
-            val child = newTab(url = null, private = tab.isPrivate, select = true, parent = tab, open = false)
+            val child = newTab(url = null, private = tab.isPrivate, select = true, parent = tab, open = false, engine = EngineType.GECKO)
             child.url = uri
             child.showHome = false
             return GeckoResult.fromValue(child.session)
@@ -562,7 +730,7 @@ class TabManager(
         }
 
         override fun onContextMenu(session: GeckoSession, screenX: Int, screenY: Int, element: ContentDelegate.ContextElement) {
-            if (element.linkUri != null || element.srcUri != null) contextMenu = ContextMenuRequest(tab, element)
+            if (element.linkUri != null || element.srcUri != null) contextMenu = ContextMenuRequest(tab, element.linkUri, element.srcUri, element.title)
         }
 
         override fun onExternalResponse(session: GeckoSession, response: WebResponse) {

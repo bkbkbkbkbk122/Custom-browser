@@ -18,6 +18,16 @@ sealed class PermissionRequest(val tab: Tab) {
         val audio: List<MediaSource>,
         val callback: PermissionDelegate.MediaCallback,
     ) : PermissionRequest(tab)
+
+    /** Chromium: camera / microphone / protected media. */
+    class WebMedia(tab: Tab, val origin: String, val request: android.webkit.PermissionRequest) : PermissionRequest(tab) {
+        val wantsVideo get() = android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources
+        val wantsAudio get() = android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources
+        val wantsDrm get() = android.webkit.PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID in request.resources
+    }
+
+    /** Chromium: geolocation. */
+    class WebGeo(tab: Tab, val origin: String, val callback: android.webkit.GeolocationPermissions.Callback) : PermissionRequest(tab)
 }
 
 class PermissionController(private val settings: () -> BrowserSettings) {
@@ -36,11 +46,23 @@ class PermissionController(private val settings: () -> BrowserSettings) {
         if (video == null && audio == null) req.callback.reject() else req.callback.grant(video, audio)
     }
 
+    fun answerWebMedia(req: PermissionRequest.WebMedia, allow: Boolean) {
+        queue.remove(req)
+        if (allow) req.request.grant(req.request.resources) else req.request.deny()
+    }
+
+    fun answerWebGeo(req: PermissionRequest.WebGeo, allow: Boolean) {
+        queue.remove(req)
+        req.callback.invoke(req.origin, allow, false)
+    }
+
     fun dismissAllFor(tab: Tab) {
         queue.filter { it.tab == tab }.forEach {
             when (it) {
                 is PermissionRequest.Content -> answerContent(it, false)
                 is PermissionRequest.Media -> answerMedia(it, null, null)
+                is PermissionRequest.WebMedia -> answerWebMedia(it, false)
+                is PermissionRequest.WebGeo -> answerWebGeo(it, false)
             }
         }
     }

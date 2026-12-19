@@ -17,6 +17,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -42,6 +43,20 @@ object LoxryColors {
     val Warning = Color(0xFFFBBF24)
     val Danger = Color(0xFFF87171)
 }
+
+/** Selectable accent colors: (id, name, dark-theme accent, light-theme accent, gradient end). */
+data class Accent(val id: String, val name: String, val dark: Color, val light: Color, val end: Color)
+
+val Accents = listOf(
+    Accent("violet", "Electric violet", Color(0xFFA78BFA), Color(0xFF6D3EF0), Color(0xFF22D3EE)),
+    Accent("ember", "Ember", Color(0xFFFF8A5B), Color(0xFFE5532B), Color(0xFFFFC44D)),
+    Accent("ocean", "Ocean", Color(0xFF60A5FA), Color(0xFF2563EB), Color(0xFF22D3EE)),
+    Accent("mint", "Mint", Color(0xFF4ADE80), Color(0xFF15A34A), Color(0xFF2DD4BF)),
+    Accent("rose", "Rose", Color(0xFFF472B6), Color(0xFFDB2777), Color(0xFFA78BFA)),
+    Accent("gold", "Gold", Color(0xFFFBBF24), Color(0xFFB7791F), Color(0xFFF97316)),
+)
+
+fun accentFor(id: String) = Accents.firstOrNull { it.id == id } ?: Accents.first()
 
 @Immutable
 data class LoxryExtras(
@@ -129,7 +144,8 @@ fun resolveDark(mode: ThemeMode, system: Boolean) = when (mode) {
 }
 
 @Composable
-fun LoxryTheme(mode: ThemeMode, dynamicColor: Boolean, privateMode: Boolean = false, content: @Composable () -> Unit) {
+fun LoxryTheme(mode: ThemeMode, dynamicColor: Boolean, privateMode: Boolean = false, accentId: String = "violet", content: @Composable () -> Unit) {
+    val accent = accentFor(if (privateMode) "violet" else accentId)
     val dark = resolveDark(mode, isSystemInDarkTheme()) || privateMode
     val context = LocalContext.current
     val oled = mode == ThemeMode.OLED || (mode == ThemeMode.SYSTEM && dark) || privateMode
@@ -143,11 +159,19 @@ fun LoxryTheme(mode: ThemeMode, dynamicColor: Boolean, privateMode: Boolean = fa
     if (dynamicColor && dark && oled && !privateMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         scheme = scheme.copy(background = Color.Black, surface = Color.Black)
     }
+    if (!(dynamicColor && !privateMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)) {
+        val a = if (dark) accent.dark else accent.light
+        scheme = scheme.copy(
+            primary = a,
+            primaryContainer = a.copy(alpha = 0.22f).compositeOver(scheme.surface),
+            onPrimaryContainer = if (dark) Color.White else Color(0xFF141320),
+        )
+    }
     val extras = LoxryExtras(
         isDark = dark,
         glass = if (dark) scheme.surfaceContainerHigh.copy(alpha = 0.86f) else Color.White.copy(alpha = 0.9f),
         glassBorder = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f),
-        brand = Brush.linearGradient(listOf(LoxryColors.Violet, LoxryColors.Indigo, LoxryColors.Cyan)),
+        brand = Brush.linearGradient(listOf(if (dark) accent.dark else accent.light, accent.end)),
         subtle = scheme.onSurfaceVariant,
     )
     CompositionLocalProvider(LocalLoxry provides extras) {

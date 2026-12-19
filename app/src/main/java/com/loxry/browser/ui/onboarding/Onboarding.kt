@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.loxry.browser.data.SettingsRepository.K
 import com.loxry.browser.data.ShieldLevel
+import com.loxry.browser.data.EngineType
 import com.loxry.browser.data.ThemeMode
 import com.loxry.browser.search.SearchEngines
 import com.loxry.browser.ui.BrowserViewModel
@@ -65,7 +66,7 @@ fun Onboarding(vm: BrowserViewModel) {
         WallpaperBackground("aurora")
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
-                repeat(4) { i ->
+                repeat(5) { i ->
                     Box(Modifier.padding(3.dp).height(4.dp).width(if (i == step) 28.dp else 12.dp).clip(CircleShape)
                         .background(if (i <= step) Color.White else Color.White.copy(alpha = 0.25f)))
                 }
@@ -79,16 +80,23 @@ fun Onboarding(vm: BrowserViewModel) {
                             BrandMark(112.dp, Modifier.scale(sc))
                             Spacer(Modifier.height(28.dp))
                             Title("Welcome to Loxry")
-                            Body("A fast, private browser built on Mozilla's Gecko engine — with ad blocking and real Firefox extensions built in.")
+                            Body("A fast, private browser with two engines, built-in ad blocking and a homepage that's all yours.")
                         }
                         1 -> {
+                            Title("Choose your engine")
+                            Body("Loxry has two engines built in. You can switch any time, even per tab.")
+                            Spacer(Modifier.height(16.dp))
+                            Option("Chromium — like Chrome & Brave, best site compatibility", s.engine == EngineType.CHROMIUM) { vm.set(K.engine, EngineType.CHROMIUM.name) }
+                            Option("Gecko — Firefox's engine, supports extensions", s.engine == EngineType.GECKO) { vm.set(K.engine, EngineType.GECKO.name) }
+                        }
+                        2 -> {
                             Title("Pick your search engine")
                             Spacer(Modifier.height(16.dp))
                             SearchEngines.builtIn.forEach { e ->
                                 Option(e.name, s.searchEngine == e.id) { vm.set(K.searchEngine, e.id) }
                             }
                         }
-                        2 -> {
+                        3 -> {
                             Title("Loxry Shield")
                             Body("Choose how hard Loxry blocks ads and trackers. You can change this any time.")
                             Spacer(Modifier.height(16.dp))
@@ -111,10 +119,10 @@ fun Onboarding(vm: BrowserViewModel) {
             }
             Box(
                 Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)).background(x.brand)
-                    .clickable { if (step < 3) step++ else vm.set(K.onboardingDone, true) },
+                    .clickable { if (step < 4) step++ else vm.set(K.onboardingDone, true) },
                 contentAlignment = Alignment.Center,
-            ) { Text(if (step < 3) "Continue" else "Start browsing", color = Color.White, style = MaterialTheme.typography.titleMedium) }
-            if (step < 3) TextButton(onClick = { vm.set(K.onboardingDone, true) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            ) { Text(if (step < 4) "Continue" else "Start browsing", color = Color.White, style = MaterialTheme.typography.titleMedium) }
+            if (step < 4) TextButton(onClick = { vm.set(K.onboardingDone, true) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Skip", color = Color.White.copy(alpha = 0.7f))
             }
         }

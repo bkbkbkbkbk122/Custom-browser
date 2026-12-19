@@ -225,7 +225,7 @@ private fun TabCard(tab: Tab, selected: Boolean, onClick: () -> Unit, onClose: (
             .combinedClickable(onClick = onClick, onLongClick = onLongPress),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            SiteAvatar(tab.host.ifBlank { "loxry" }, 20.dp)
+            SiteAvatar(tab.host.ifBlank { "loxry" }, 20.dp, icon = tab.favicon)
             Spacer(Modifier.width(8.dp))
             Text(tab.displayTitle, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Close, "Close tab", Modifier.size(16.dp)) }
@@ -247,7 +247,11 @@ private fun TabCard(tab: Tab, selected: Boolean, onClick: () -> Unit, onClose: (
                 Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(LoxryColors.VioletDeep.copy(alpha = 0.85f)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
-            if (tab.session == null && !tab.showHome) {
+            Text(
+                if (tab.isChromium) "Chromium" else "Gecko", style = MaterialTheme.typography.labelSmall, color = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+            if (!tab.isLive && !tab.showHome) {
                 Text("Sleeping", style = MaterialTheme.typography.labelSmall, color = Color.White,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp))
             }
@@ -269,6 +273,8 @@ private fun TabMenu(vm: BrowserViewModel, tab: Tab, groups: List<String>, onDism
             groups.filter { it != tab.groupName }.forEach { g -> row("Move to “$g”") { vm.tabs.moveToGroup(tab, g); onDismiss() } }
             if (tab.groupName != null) row("Remove from group") { vm.tabs.moveToGroup(tab, null); onDismiss() }
             if (!tab.showHome) row("Duplicate tab") { vm.tabs.newTab(tab.url, tab.isPrivate, select = false, parent = tab); onDismiss() }
+            val other = if (tab.isChromium) com.loxry.browser.data.EngineType.GECKO else com.loxry.browser.data.EngineType.CHROMIUM
+            if (!tab.showHome) row("Open in ${other.label}") { vm.tabs.switchEngine(tab, other); onDismiss() }
             row("Close tab") { vm.tabs.close(tab); onDismiss() }
         }
     }
