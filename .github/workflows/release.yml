@@ -89,3 +89,15 @@ jobs:
           else
             gh release create "$TAG" dist/*.apk dist/*.zip dist/SHA256SUMS.txt --title "Loxry Browser $TAG" --notes-file notes.md
           fi
+
+      - name: Export assets for verification (release-out branch)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir pub && cd pub
+          git init -q -b release-out
+          cp ../dist/* .
+          for f in *.apk *.zip; do split -b 45m -d "$f" "$f.part" && rm "$f"; done
+          git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Release assets ${TAG}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" release-out
