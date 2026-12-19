@@ -246,7 +246,7 @@ class TabManager(
         tab.session?.close()
         tab.session = null
         tabs.removeAt(index)
-        File(thumbDir, "${tab.id}.webp").delete()
+        File(thumbDir, "${tab.id}.jpg").delete()
         if (selectedId == tab.id) {
             val sameMode = tabs.filter { it.isPrivate == tab.isPrivate }
             val next = tabs.firstOrNull { it.id == tab.parentId && it.isPrivate == tab.isPrivate }
@@ -338,14 +338,14 @@ class TabManager(
         tab.thumbnail = scaled.asImageBitmap()
         if (!tab.isPrivate) scope.launch(Dispatchers.IO) {
             runCatching {
-                File(thumbDir, "${tab.id}.webp").outputStream().use { scaled.compress(Bitmap.CompressFormat.WEBP_LOSSY, 70, it) }
+                File(thumbDir, "${tab.id}.jpg").outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 78, it) }
             }
         }
     }
 
     private fun loadThumbnail(tab: Tab) {
         scope.launch(Dispatchers.IO) {
-            val f = File(thumbDir, "${tab.id}.webp")
+            val f = File(thumbDir, "${tab.id}.jpg")
             if (f.exists()) BitmapFactory.decodeFile(f.path)?.let { bmp ->
                 withContext(Dispatchers.Main) { tab.thumbnail = bmp.asImageBitmap() }
             }

@@ -3,7 +3,9 @@ package com.loxry.browser
 import android.graphics.Bitmap
 import android.util.Log
 import androidx.lifecycle.ViewModelProvider
-import androidx.test.core.app.ActivityScenario
+import android.content.Intent
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -61,10 +63,20 @@ class BrowserInstrumentedTest {
     }
 
     /**
-     * MainActivity is singleTask, which ActivityScenario cannot close reliably. Each test launches it and
-     * leaves it open; the test runner finishes leftover activities between tests.
+     * MainActivity is singleTask, which ActivityScenario cannot launch/close reliably, so tests start it
+     * with a normal intent (like the launcher does) and find the resumed instance.
      */
-    private fun shared(): ActivityScenario<MainActivity> = ActivityScenario.launch(MainActivity::class.java)
+    private fun launch(): MainActivity {
+        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        app.startActivity(intent)
+        var activity: MainActivity? = null
+        waitFor("MainActivity resumed", 60_000) {
+            activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>().firstOrNull()
+            activity != null
+        }
+        return activity!!
+    }
 
     @Before
     fun setUp() = runBlocking {
@@ -74,7 +86,7 @@ class BrowserInstrumentedTest {
 
     @Test
     fun a_startsAndLoadsRealWebsite() {
-        shared().let {
+        launch().let {
             waitFor("tabs restored") { c.tabs.ready }
             main { c.tabs.newTab("https://example.com/", private = false) }
             waitFor("example.com title") { c.tabs.selected?.title?.contains("Example Domain") == true }
@@ -87,7 +99,7 @@ class BrowserInstrumentedTest {
 
     @Test
     fun b_privateTabsDoNotRecordHistory() {
-        shared().let {
+        launch().let {
             waitFor("ready") { c.tabs.ready }
             main { c.tabs.newTab("https://www.iana.org/help/example-domains", private = true) }
             waitFor("private page loaded") { c.tabs.selected?.title?.isNotBlank() == true && c.tabs.selected?.loading == false }
@@ -104,7 +116,7 @@ class BrowserInstrumentedTest {
             c.settingsRepo.set(K.shieldEnabled, true)
             c.settingsRepo.set(K.customFilterRules, "||example.org^")
         }
-        shared().let {
+        launch().let {
             waitFor("ready") { c.tabs.ready }
             waitFor("filter engine connected", 90_000) { c.shield.engineConnected }
             waitFor("custom rules compiled", 90_000) { c.shield.lists.any { it.id == "custom" && it.rules > 0 } }
@@ -125,7 +137,7 @@ class BrowserInstrumentedTest {
 
     @Test
     fun d_tabsArePersistedForRestore() {
-        shared().let {
+        launch().let {
             waitFor("ready") { c.tabs.ready }
             main { c.tabs.newTab("https://example.com/?restore-test", private = false) }
             waitFor("loaded") { c.tabs.selected?.title?.contains("Example") == true }
@@ -144,10 +156,10 @@ class BrowserInstrumentedTest {
             c.settingsRepo.set(K.shieldLevel, ShieldLevel.STANDARD.name)
             c.settingsRepo.set(K.customFilterRules, "")
         }
-        shared().let { scenario ->
+        launch().let { activity ->
             waitFor("ready") { c.tabs.ready }
             lateinit var vm: BrowserViewModel
-            scenario.onActivity { vm = ViewModelProvider(it)[BrowserViewModel::class.java] }
+            main { vm = ViewModelProvider(activity)[BrowserViewModel::class.java] }
             main {
                 c.tabs.closeAll(private = false)
                 c.tabs.selected?.let { c.tabs.goHome(it) }

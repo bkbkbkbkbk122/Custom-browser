@@ -174,6 +174,16 @@ class MainActivity : FragmentActivity(), ActivityBridge {
         }
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        if (com.loxry.browser.ui.browser.LocalBridgeHolder.bridge === this) com.loxry.browser.ui.browser.LocalBridgeHolder.bridge = null
+        if (isFinishing) {
+            container.prompts.filePicker = null
+            container.permissions.androidPermissionRequester = null
+            container.downloads.notificationPermissionRequester = null
+        }
+    }
+
     // ------------------------------------------------------------------ PiP
 
     private fun pipParams(): PictureInPictureParams {
